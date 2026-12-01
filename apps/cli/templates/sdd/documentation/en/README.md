@@ -130,6 +130,9 @@ sdd/
 │   ├── sdd-pack.mjs                   ← Builds the context pack of an agent role (pnpm sdd:pack)
 │   ├── sdd-verify.mjs                 ← Verifies a subproject, quick or full, with a machine-wide lease (pnpm sdd:verify)
 │   ├── sdd-release.mjs                ← Releases file leases and notifies (pnpm sdd:release)
+│   ├── sdd-fix.mjs                    ← Opens and closes a fix with its document and usage (pnpm sdd:fix)
+│   ├── sdd-reserve.mjs                ← Reserves EP-/COMP- ids and a migration prefix per spec (pnpm sdd:reserve)
+│   ├── sdd-merge.mjs                  ← Git merge drivers for the registries (pnpm sdd:merge-drivers)
 │   ├── sdd-branch.mjs                 ← Cycle branch per profile (pnpm sdd:branch)
 │   ├── sdd-pr.mjs                     ← Cycle PR with the reviewer summary (pnpm sdd:pr)
 │   ├── rebuild-tasks-index.mjs        ← Regenerates the tasks index (pnpm sdd:rebuild-tasks-index)
@@ -378,6 +381,20 @@ registry): another session in the same folder does not edit it (from another wor
 warning), leaves a request in the holder's **inbox**, and the holder sees it on its next action.
 `pnpm sdd:release <file…>` releases and notifies; `--list` shows the leases. Studio shows each
 unit's leased files and who asks for them.
+
+**Integrating parallel specs.** Every spec worked in its own worktree adds rows to the same
+registries. The kit's merge drivers (`sdd/.gitattributes`, registered in `.git/config` by
+`setup-agents`, `pnpm sdd:merge-drivers` or `harness configure merge-drivers`) merge
+`global.json`, `api.json`, `components.json`, `schema.json`, `fixes.json`, `reservations.json` and
+`specs/index.json` by id (additions from both sides, one-sided changes, `changelog` united) and the
+subproject table of `context/constitution.md` row by row; a conflict is left only when the same
+field changed differently on both sides. `tasks.json` and `catalog.json` are regenerated after the
+merge (`pnpm sdd:rebuild-tasks-index && pnpm sdd:rebuild-catalog`). Before opening each session,
+`pnpm sdd:reserve <spec> --ep N --comp N --migration` reserves free `EP-`/`COMP-` ranges for the
+spec's app and a migration prefix (`sdd/reservations.json`, looking at every worktree);
+`sdd:validate` warns —or fails with `"policy": "error"`— when a spec uses ids outside its
+reservation or inside another one, and the reservation is released when the spec closes
+(`pnpm sdd:reserve prune`).
 
 **GitHub.** `harness github connect` creates the repo with your `gh` (private by default), pushes the
 kit CI (`.github/workflows/sdd-validate.yml`) and, only if you ask (`--protect` or

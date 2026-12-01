@@ -499,6 +499,20 @@
       "created_at": "2026-11-20",
       "completed_at": "2026-11-20",
       "depends_on": []
+    },
+    {
+      "id": "spec-e-burgos-033-parallel-merge-reservations",
+      "author": "e-burgos",
+      "slug": "parallel-merge-reservations",
+      "folder": "sdd/specs/spec-e-burgos-033-parallel-merge-reservations",
+      "file": "sdd/specs/spec-e-burgos-033-parallel-merge-reservations/spec-e-burgos-033-parallel-merge-reservations.spec.md",
+      "module": "parallel-merge-reservations",
+      "app": "apps/cli",
+      "status": "completed",
+      "title": "Sesiones en paralelo sin fricción: merge de registros, reserva de ids y sdd:fix",
+      "created_at": "2026-12-01",
+      "completed_at": "2026-12-01",
+      "depends_on": []
     }
   ]
 }

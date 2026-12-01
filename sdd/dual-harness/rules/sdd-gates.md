@@ -121,6 +121,8 @@ del mod de Claude Code y el del puente de Studio parten de esa atadura.
   quienes lo pidieron. Ante un rechazo por reserva no se rodea el gate: se espera, se sigue con
   otra task o se coordina con el dev.
 
+- **Ids y merge.** `pnpm sdd:reserve` (ids por spec) y `pnpm sdd:merge-drivers` (registros unidos por id).
+
 **Raíz del ciclo (whitelist, `sdd:validate` falla si hay otra cosa):** `brief.yaml`,
 `functional.md`, `planner.md`, `architect.md`, `plan.md`, `cycle.json`, `tasks.json` y el
 directorio `artifacts/` (documentos de apoyo, referenciados en `cycle.json["artifacts"]`).

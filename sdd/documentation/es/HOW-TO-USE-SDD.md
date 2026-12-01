@@ -199,6 +199,14 @@ carpeta, recibe `SDD reserva: …` con el nombre de la dueña (desde otro worktr
 dueña ve el pedido en su próxima acción y libera con `pnpm sdd:release <archivo>`. Las reservas
 vencen a los 30 min sin edición y se liberan al cerrar la sesión.
 
+**Antes de repartir specs en paralelo**, reservá los ids de cada una:
+`pnpm sdd:reserve <spec> --ep 10 --comp 10 --migration` (rangos libres de `EP-`/`COMP-` para la app
+de la spec y un prefijo de migración; mira todos los worktrees). Para integrarlas, los merge drivers
+del kit unen los registros por id (`pnpm sdd:merge-drivers` los registra; `setup-agents` también).
+**Un arreglo sobre una spec cerrada** no necesita editar `fixes.json` a mano:
+`pnpm sdd:fix <spec> "título" --type BUGFIX --severity low` lo registra, crea su documento y ata la
+sesión; `pnpm sdd:fix close <FIX-id> --files … --tokens … --model … --effort … --agent …` lo cierra.
+
 **Proyecto en GitHub.** Con `gh` instalado y autenticado, `harness github connect` crea el repo,
 sube el CI del kit y deja `origin`; `--protect` (o `harness github protect`) exige `sdd:validate`.
 En perfil `team` cada ciclo abre su rama con `pnpm sdd:branch <spec> cycle-XX` y cierra con

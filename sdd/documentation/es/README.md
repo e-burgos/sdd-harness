@@ -130,6 +130,9 @@ sdd/
 │   ├── sdd-pack.mjs                   ← Arma el paquete de contexto de un rol (pnpm sdd:pack)
 │   ├── sdd-verify.mjs                 ← Verifica un subproyecto, quick o full, con lease de máquina (pnpm sdd:verify)
 │   ├── sdd-release.mjs                ← Libera reservas de archivo y avisa (pnpm sdd:release)
+│   ├── sdd-fix.mjs                    ← Abre y cierra un fix con su documento y usage (pnpm sdd:fix)
+│   ├── sdd-reserve.mjs                ← Reserva ids EP-/COMP- y prefijo de migración por spec (pnpm sdd:reserve)
+│   ├── sdd-merge.mjs                  ← Merge drivers de git para los registros (pnpm sdd:merge-drivers)
 │   ├── sdd-branch.mjs                 ← Rama del ciclo según perfil (pnpm sdd:branch)
 │   ├── sdd-pr.mjs                     ← PR del ciclo con el resumen del reviewer (pnpm sdd:pr)
 │   ├── rebuild-tasks-index.mjs        ← Regenera el índice de tasks (pnpm sdd:rebuild-tasks-index)
@@ -378,6 +381,19 @@ Con el mod prendido, cada archivo de código que una sesión edita queda **reser
 solo un aviso), le deja un pedido en el **buzón** de la dueña y esta lo ve en su próxima acción.
 `pnpm sdd:release <archivo…>` libera y avisa; `--list` muestra las reservas. Studio muestra los
 archivos reservados de cada unidad y quién los pide.
+
+**Integrar specs en paralelo.** Cada spec trabajada en su worktree suma filas a los mismos
+registros. Los merge drivers del kit (`sdd/.gitattributes`, registrados en `.git/config` por
+`setup-agents`, `pnpm sdd:merge-drivers` o `harness configure merge-drivers`) unen por id
+`global.json`, `api.json`, `components.json`, `schema.json`, `fixes.json`, `reservations.json` y
+`specs/index.json` (altas de los dos lados, cambios de un solo lado, `changelog` unidos) y la tabla
+de subproyectos de `context/constitution.md` fila por fila; solo queda conflicto si el mismo campo
+cambió distinto en los dos lados. `tasks.json` y `catalog.json` se regeneran después del merge
+(`pnpm sdd:rebuild-tasks-index && pnpm sdd:rebuild-catalog`). Antes de abrir cada sesión,
+`pnpm sdd:reserve <spec> --ep N --comp N --migration` reserva rangos libres de `EP-`/`COMP-` para la
+app de la spec y un prefijo de migración (`sdd/reservations.json`, mirando todos los worktrees);
+`sdd:validate` avisa —o falla con `"policy": "error"`— si una spec usa ids fuera de su reserva o en
+la de otra, y la reserva se libera al cerrar la spec (`pnpm sdd:reserve prune`).
 
 **GitHub.** `harness github connect` crea el repo con tu `gh` (privado por defecto), sube el CI del
 kit (`.github/workflows/sdd-validate.yml`) y, solo si lo pedís (`--protect` o

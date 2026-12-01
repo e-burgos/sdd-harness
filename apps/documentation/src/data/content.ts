@@ -428,6 +428,16 @@ export const COMMANDS: Command[] = [
     ],
   },
   {
+    name: 'configure merge-drivers',
+    usage: 'harness configure merge-drivers',
+    summary: 'Registra en .git/config los merge drivers que unen los registros SDD por id.',
+    points: [
+      'Specs en paralelo sin conflictos falsos: altas de los dos lados, cambios de un solo lado y changelog unidos en global/api/components/schema/fixes/reservations y specs/index.json; la tabla de constitution.md fila por fila.',
+      'Solo queda conflicto si el mismo campo cambió distinto en los dos lados. tasks.json y catalog.json se regeneran después del merge.',
+      'Equivale a pnpm sdd:merge-drivers; setup-agents también los registra. Con pnpm sdd:reserve cada spec toma sus ids EP-/COMP- y su prefijo de migración, y pnpm sdd:fix abre un fix sobre una spec cerrada en un paso.',
+    ],
+  },
+  {
     name: 'info',
     usage: 'harness info',
     summary: 'Radiografía del workspace: apps, servicios, estado SDD.',

@@ -103,6 +103,11 @@ Si alguna condición falla:
 
 ### PASO 5 — Registrar en sdd/fixes.json
 
+> **Atajo:** `pnpm sdd:fix <spec-id|-> "<título>" --type <TIPO> --severity <nivel>` hace los pasos 5 y 6
+> y la atadura del paso 7 en uno (todos los campos del schema, plantilla mínima, `SDD-BIND`).
+> Al resolver: `pnpm sdd:fix close <FIX-id> --files … --tokens … --model … --effort … --agent …`.
+> Lo que sigue es el detalle de lo que el comando escribe.
+
 Crear una nueva entrada en el array `fixes` de `sdd/fixes.json` con todos los campos completados.  
 El ID sigue la convención: `FIX-[gh-user]-[spec-NNN]-[seq]` para fixes vinculados a una spec, o `FIX-[gh-user]-[seq]` para fixes repo-level.
 

@@ -355,6 +355,17 @@
       "cycles_completed": 1,
       "description": "Regla de código del juez igual al mod, SPEC GATE en vivo desde Studio y documentos por flow alineados al kit.",
       "completed_at": "2026-11-20"
+    },
+    {
+      "module": "parallel-merge-reservations",
+      "spec": "spec-e-burgos-033-parallel-merge-reservations",
+      "apps": [
+        "apps/cli",
+        "apps/documentation"
+      ],
+      "cycles_completed": 1,
+      "description": "Merge drivers por id para los registros del kit, reserva de ids EP/COMP/migración por spec y comando sdd:fix para arreglos sobre specs cerradas.",
+      "completed_at": "2026-12-01"
     }
   ],
   "in_progress_modules": [],

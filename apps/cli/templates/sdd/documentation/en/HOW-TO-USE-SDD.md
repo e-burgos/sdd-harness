@@ -199,6 +199,15 @@ folder, gets `SDD reserva: …` naming the holder (from another worktree, only a
 sees the request on its next action and releases it with `pnpm sdd:release <file>`. Leases expire
 after 30 min without edits and are released when the session ends.
 
+**Before splitting specs across parallel sessions**, reserve each one's ids:
+`pnpm sdd:reserve <spec> --ep 10 --comp 10 --migration` (free `EP-`/`COMP-` ranges for the spec's
+app and a migration prefix; it looks at every worktree). To integrate them, the kit's merge drivers
+merge the registries by id (`pnpm sdd:merge-drivers` registers them; so does `setup-agents`).
+**A fix on a closed spec** needs no hand-written `fixes.json` entry:
+`pnpm sdd:fix <spec> "title" --type BUGFIX --severity low` registers it, creates its document and
+binds the session; `pnpm sdd:fix close <FIX-id> --files … --tokens … --model … --effort … --agent …`
+closes it.
+
 **Project on GitHub.** With `gh` installed and logged in, `harness github connect` creates the repo,
 pushes the kit CI and sets `origin`; `--protect` (or `harness github protect`) requires
 `sdd:validate`. With profile `team` each cycle opens its branch with `pnpm sdd:branch <spec> cycle-XX`

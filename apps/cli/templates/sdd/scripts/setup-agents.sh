@@ -263,6 +263,11 @@ if command -v node >/dev/null 2>&1 && [ -f "$ROOT/sdd/scripts/sdd-tucu.mjs" ]; t
   node "$ROOT/sdd/scripts/sdd-tucu.mjs" --sync || true
 fi
 
+# Merge drivers for the sdd/ registries (git config of this clone only; never fatal).
+if command -v node >/dev/null 2>&1 && [ -f "$ROOT/sdd/scripts/sdd-merge.mjs" ]; then
+  node "$ROOT/sdd/scripts/sdd-merge.mjs" install --quiet || true
+fi
+
 echo ""
 if [ "${#CONFLICTS[@]}" -gt 0 ]; then
   echo "⚠ ${#CONFLICTS[@]} item(s) kept as yours — the kit version is next to each as *.new:"

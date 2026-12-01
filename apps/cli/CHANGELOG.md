@@ -5,6 +5,26 @@ All notable changes to `@e-burgos/sdd-harness` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.25.0] - 2026-12-01
+
+### Added
+- Merge drivers de git para los registros del kit (spec-e-burgos-033): `global.json`, `api.json`,
+  `components.json`, `schema.json`, `fixes.json`, `reservations.json` y `specs/index.json` se unen
+  por id en 3 vías (altas de los dos lados, cambios de un solo lado, `changelog` unidos); la tabla de
+  subproyectos de `context/constitution.md`, fila por fila; `tasks.json` y `catalog.json` se dejan
+  para regenerar. Solo queda conflicto si el mismo campo cambió distinto en los dos lados. Declarados
+  en `sdd/.gitattributes` y registrados en `.git/config` por `setup-agents`, `pnpm sdd:merge-drivers`
+  o `harness configure merge-drivers`.
+- `pnpm sdd:reserve <spec> --ep N --comp N --migration`: reserva rangos libres de `EP-`/`COMP-` por
+  app (con huecos, 3 o 4 dígitos, mirando todos los worktrees) y un prefijo de migración en
+  `sdd/reservations.json` (schema nuevo, dato del usuario). `sdd:validate` avisa —o falla con
+  `"policy": "error"`— si una spec usa ids fuera de su reserva o en la de otra; `release` y `prune`
+  liberan las reservas.
+- `pnpm sdd:fix <spec|-> "título" --type … --severity …`: registra el fix en `fixes.json` con todos
+  los campos del schema, crea su documento desde la plantilla mínima y ata la sesión (`SDD-BIND`);
+  `pnpm sdd:fix close <FIX-id> …` lo pasa a `implemented` con `resolved_at` y `usage`.
+- `scripts/lib/registry-format.mjs`: formato canónico único de los registros JSON.
+
 ## [0.24.1] - 2026-12-01
 
 ### Fixed

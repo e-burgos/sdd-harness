@@ -21,6 +21,9 @@ pnpm sdd:gate <spec> [cycle-XX]   # SPEC GATE como comando: A (abrir ciclo) / B 
 pnpm sdd:verify <app> quick|full  # verificación por subproyecto (sdd/verify.json); --init la siembra
 pnpm sdd:task <spec> cycle-XX TASK-NNN start|done …   # abre/cierra una task con su usage
 pnpm sdd:pack <spec> cycle-XX <rol> [B-NN]            # paquete de contexto del rol (sdd/packs.json)
+pnpm sdd:fix <spec|-> "título" --type … --severity …  # abre un fix (fixes.json + documento + SDD-BIND); `close` lo cierra con su usage
+pnpm sdd:reserve <spec> --ep N --comp N --migration   # reserva ids EP-/COMP- y un prefijo de migración (sdd/reservations.json)
+pnpm sdd:merge-drivers                                # registra en .git/config los merge drivers de los registros
 ```
 
 - La única fuente del nombre y descripción del proyecto es [`global.json`](global.json) —

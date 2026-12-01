@@ -10,6 +10,13 @@ import { execFileSync } from 'child_process';
 import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
 import { unresolvedExplicitRefs } from './lib/pack.mjs';
+import {
+  KINDS as RESERVATION_KINDS,
+  closedReservations,
+  overlapProblems,
+  registryItems,
+  usageProblems,
+} from './lib/reservations.mjs';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 
@@ -861,6 +868,38 @@ if (existsSync(join(SDD, 'tools.json'))) {
   }
   if (oversizedCores.length)
     warn('dual-harness', `core over ${CORE_BYTE_CAP.toLocaleString('en-US')} bytes: ${oversizedCores.join(', ')} — run harness update sdd --split-project`);
+}
+
+// ---- 12d. Id reservations — optional: without sdd/reservations.json nothing below runs ----
+if (existsSync(join(SDD, 'reservations.json'))) {
+  const reservationsDoc = validate('reservations.json', 'reservations.schema.json');
+  if (reservationsDoc && specsIndex) {
+    const report = reservationsDoc.policy === 'error' ? fail : warn;
+    const statusBySpec = new Map(specsIndex.specs.map((s) => [s.id, s.status]));
+    const specByFolder = new Map(specsIndex.specs.map((s) => [s.folder, s.id]));
+    const items = Object.entries(RESERVATION_KINDS).flatMap(([kind, { file }]) => {
+      const doc = existsSync(join(SDD, file)) ? loadJson(join(SDD, file)) : null;
+      return registryItems(doc, kind).map((item) => ({ ...item, kind }));
+    });
+    for (const { spec, problems } of usageProblems({
+      reservations: reservationsDoc.reservations,
+      statusBySpec,
+      specByFolder,
+      items,
+    }))
+      report(
+        'reservations.json',
+        `${spec}: ${problems.length} id(s) not respecting the reservations (${sample(problems)}) — reserve with pnpm sdd:reserve or renumber`,
+      );
+    for (const problem of overlapProblems(reservationsDoc.reservations, statusBySpec))
+      report('reservations.json', `overlapping reservations: ${problem}`);
+    const closed = closedReservations(reservationsDoc.reservations, statusBySpec);
+    if (closed.length)
+      warn(
+        'reservations.json',
+        `${closed.length} reservation(s) of closed or unknown specs (${sample(closed.map((r) => r.spec))}) — run pnpm sdd:reserve prune`,
+      );
+  }
 }
 
 // ---- 13. Workspace invariant promised by init-nx-workspace (TS solution setup only) ----

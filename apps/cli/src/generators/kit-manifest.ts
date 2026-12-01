@@ -30,6 +30,7 @@ const DATA_FILES = new Set([
   'fixes.json',
   'tools.json',
   'verify.json',
+  'reservations.json',
   'dual-harness/project.md',
   // La memoria destilada del proyecto. El kit aporta su contenido inicial (se sirve
   // en la instalación, que copia el kit entero) pero a partir de ahí es del usuario:

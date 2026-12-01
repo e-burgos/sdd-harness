@@ -591,6 +591,20 @@
           "tasks_done": 4
         }
       }
+    },
+    "spec-e-burgos-033-parallel-merge-reservations": {
+      "cycles": {
+        "cycle-01": {
+          "file": "sdd/specs/spec-e-burgos-033-parallel-merge-reservations/cycles/cycle-01/tasks.json",
+          "module": "parallel-merge-reservations",
+          "apps": [
+            "apps/cli"
+          ],
+          "status": "completed",
+          "tasks_total": 4,
+          "tasks_done": 4
+        }
+      }
     }
   }
 }

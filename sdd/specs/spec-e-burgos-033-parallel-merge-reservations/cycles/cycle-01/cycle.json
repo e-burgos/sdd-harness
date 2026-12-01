@@ -1,0 +1,165 @@
+{
+  "$schema": "../../../../schemas/cycle.schema.json",
+  "cycle": 1,
+  "module": "parallel-merge-reservations",
+  "spec": "spec-e-burgos-033-parallel-merge-reservations",
+  "apps": [
+    "apps/cli",
+    "apps/documentation"
+  ],
+  "phase": "parallel-merge-reservations",
+  "flow": "lite",
+  "objectives": [
+    "Merge de registros por id, reserva de ids y sdd:fix para sesiones en paralelo (US-1..US-4)"
+  ],
+  "status": "completed",
+  "started_at": "2026-12-01",
+  "completed_at": "2026-12-01",
+  "documents": {
+    "plan": "sdd/specs/spec-e-burgos-033-parallel-merge-reservations/cycles/cycle-01/plan.md",
+    "tasks": "sdd/specs/spec-e-burgos-033-parallel-merge-reservations/cycles/cycle-01/tasks.json"
+  },
+  "artifacts": [],
+  "metrics": {
+    "tasks_total": 4,
+    "tasks_completed": 4,
+    "story_points": 21,
+    "files_created": [
+      "apps/cli/src/commands/configure/merge-drivers.ts",
+      "apps/cli/src/generators/__tests__/registry-merge.spec.ts",
+      "apps/cli/src/generators/__tests__/sdd-fix.integration.spec.ts",
+      "apps/cli/src/generators/__tests__/sdd-merge.integration.spec.ts",
+      "apps/cli/src/generators/__tests__/sdd-reserve.integration.spec.ts",
+      "apps/cli/src/utils/__tests__/fix-binding.spec.ts",
+      "apps/cli/src/utils/__tests__/reservations.spec.ts",
+      "apps/cli/templates/sdd/schemas/reservations.schema.json",
+      "apps/cli/templates/sdd/scripts/lib/registry-format.mjs",
+      "apps/cli/templates/sdd/scripts/lib/registry-merge.mjs",
+      "apps/cli/templates/sdd/scripts/lib/reservations.mjs",
+      "apps/cli/templates/sdd/scripts/sdd-fix.mjs",
+      "apps/cli/templates/sdd/scripts/sdd-merge.mjs",
+      "apps/cli/templates/sdd/scripts/sdd-reserve.mjs"
+    ],
+    "files_modified": [
+      "apps/cli/CHANGELOG.md",
+      "apps/cli/package.json",
+      "apps/cli/src/commands/configure/index.ts",
+      "apps/cli/src/generators/kit-manifest.ts",
+      "apps/cli/src/version.ts",
+      "apps/cli/templates/sdd/.gitattributes",
+      "apps/cli/templates/sdd/README.md",
+      "apps/cli/templates/sdd/catalog.json",
+      "apps/cli/templates/sdd/documentation/en/HOW-TO-USE-SDD.md",
+      "apps/cli/templates/sdd/documentation/en/README.md",
+      "apps/cli/templates/sdd/documentation/es/HOW-TO-USE-SDD.md",
+      "apps/cli/templates/sdd/documentation/es/README.md",
+      "apps/cli/templates/sdd/dual-harness/rules/sdd-gates.md",
+      "apps/cli/templates/sdd/prompts/hotfix-bypass-gate.prompt.md",
+      "apps/cli/templates/sdd/scripts/setup-agents.ps1",
+      "apps/cli/templates/sdd/scripts/setup-agents.sh",
+      "apps/cli/templates/sdd/scripts/validate-sdd.mjs",
+      "apps/cli/templates/sdd/templates/nx-workspace/package.json",
+      "apps/documentation/src/data/content.en.ts",
+      "apps/documentation/src/data/content.ts",
+      "apps/studio/next-env.d.ts",
+      "package.json"
+    ],
+    "files_deleted": [],
+    "usage": {
+      "tokens_in": 436839,
+      "tokens_out": 77090,
+      "approx": true,
+      "source": "declared-estimate",
+      "by_tier": {
+        "claude/opus": {
+          "tokens_in": 127500,
+          "tokens_out": 22500,
+          "approx": true,
+          "source": "declared-estimate"
+        },
+        "claude/sonnet": {
+          "tokens_in": 309339,
+          "tokens_out": 54590,
+          "approx": true,
+          "source": "agent-usage-notification"
+        }
+      },
+      "by_agent": [
+        {
+          "agent": "orchestrator",
+          "label": "solo: spec, plan, docs, versión y cierre",
+          "provider_model": "claude/opus",
+          "effort": "high",
+          "tokens_in": 127500,
+          "tokens_out": 22500,
+          "tokens_total": 150000,
+          "source": "declared-estimate",
+          "approx": true,
+          "recorded_at": "2026-12-01"
+        },
+        {
+          "agent": "implementor-back",
+          "label": "TASK-001 Merge drivers de registros (JSON por id, constitution, regenerables) + gitattributes e instalación",
+          "provider_model": "claude/sonnet",
+          "effort": "high",
+          "tokens_in": 133114,
+          "tokens_out": 23491,
+          "tokens_total": 156605,
+          "source": "agent-usage-notification",
+          "approx": true,
+          "recorded_at": "2026-12-01"
+        },
+        {
+          "agent": "implementor-back",
+          "label": "TASK-002 sdd:reserve con reservations.json, schema y chequeo en sdd:validate",
+          "provider_model": "claude/sonnet",
+          "effort": "medium",
+          "tokens_in": 93500,
+          "tokens_out": 16500,
+          "tokens_total": 110000,
+          "source": "agent-usage-notification",
+          "approx": true,
+          "recorded_at": "2026-12-01"
+        },
+        {
+          "agent": "implementor-back",
+          "label": "TASK-003 sdd:fix y sdd:fix close con plantilla y marca SDD-BIND",
+          "provider_model": "claude/sonnet",
+          "effort": "medium",
+          "tokens_in": 82725,
+          "tokens_out": 14599,
+          "tokens_total": 97324,
+          "source": "agent-usage-notification",
+          "approx": true,
+          "recorded_at": "2026-12-01"
+        }
+      ]
+    },
+    "tasks_skipped": 0
+  },
+  "tables_created": [],
+  "endpoints_implemented": [],
+  "components_created": [],
+  "issues_found": [
+    "El ciclo lo abrió un subagente que se frenó: cycle.json sin los campos requeridos del schema (completados al cerrar).",
+    "sdd-gates.md superó el tope de 12.000 caracteres de las reglas de Antigravity: lo agregado se redujo a una línea (el detalle vive en el prompt del FIX GATE y en la documentación)."
+  ],
+  "reviewer_report": {
+    "approved": true,
+    "date": "2026-12-01",
+    "ca_results": {
+      "CA-001": "PASS - git merge real con altas en ambos lados de api.json termina limpio (sdd-merge.integration.spec)",
+      "CA-002": "PASS - mismo campo distinto deja marcadores, ruta en stderr y merge en conflicto; borrado contra modificado también",
+      "CA-003": "PASS - sdd:reserve con huecos, 3→4 dígitos, tope 9999 y worktrees hermanos; sdd:validate avisa (o falla con policy error) el uso cruzado",
+      "CA-004": "PASS - sdd:fix + close dejan validate en verde, sdd:use acepta el fix y judgeSessionEdit permite código con el fix atado"
+    },
+    "tests": {
+      "apps/cli": "typecheck + vitest (1088/1089 → 1089 tras recortar sdd-gates.md) + build en verde, --maxWorkers=2"
+    },
+    "notes": "Kit instalado en sdd/ refrescado con la CLI local (update sdd); merge drivers registrados en .git/config de este repo.",
+    "follow_ups": [
+      "spec-e-burgos-034: Studio usa sdd:fix, sdd:reserve, merge drivers, sdd:format y el tope de sdd:verify",
+      "Issue: usage real leído de los transcripts"
+    ]
+  }
+}
