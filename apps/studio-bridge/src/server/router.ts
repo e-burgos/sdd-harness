@@ -19,6 +19,10 @@ import type { KitIndexer } from '../workspace/kit-index';
 import { createKitIntegrations, type KitIntegrations } from '../workspace/kit-integrations';
 import { setKitTool } from '../workspace/kit-tools';
 import { GateCheckError, readGateCheck } from '../workspace/gate-runner';
+import { createParallelRunner, type ParallelRunner } from '../workspace/parallel-runner';
+import { withRepoLock } from '../workspace/repo-lock';
+import { createMcpRunner, type McpRunner } from '../workspace/mcp-runner';
+import { ScriptError } from '../workspace/script-runner';
 import { PackStatsError, readPackStats } from '../workspace/pack-runner';
 import { readRtkGain } from '../workspace/rtk-gain';
 import { resolveSddPath } from '../workspace/paths';
@@ -36,6 +40,12 @@ function changedClaudeAreas(before: ClaudeToolsConfig, after: ClaudeToolsConfig)
   return areas;
 }
 
+const withScriptErrors = <T>(action: Promise<T>): Promise<T> =>
+  action.catch((error: unknown) => {
+    if (error instanceof ScriptError && error.code === 'bad-request') throw new SessionError('bad-request', error.message);
+    throw error;
+  });
+
 export function createHandlers(d: {
   root: string;
   auth: Pick<AuthState, 'mode' | 'set'>;
@@ -52,6 +62,8 @@ export function createHandlers(d: {
   rtkGain?: (root: string) => Promise<RtkGain>;
   packStats?: (root: string, spec: string, cycle: string) => Promise<KitPackStats>;
   gateCheck?: (root: string, spec: string, cycle: string | undefined) => Promise<KitGateResult>;
+  parallel?: ParallelRunner;
+  mcp?: McpRunner;
   integrations?: KitIntegrations;
   claudeInventory?: ClaudeInventoryService;
   chromeStatus?: ChromeStatusService;
@@ -60,6 +72,17 @@ export function createHandlers(d: {
   now?: () => Date;
 }): BridgeHandlers {
   const integrations = d.integrations ?? createKitIntegrations();
+  const parallel = d.parallel ?? createParallelRunner(d.root);
+  const mcp = d.mcp ?? createMcpRunner(d.root);
+  const refreshWatcher = () => d.watcher.refresh().catch(() => null);
+  const parallelWrite = <T>(action: () => Promise<T>): Promise<T> =>
+    withRepoLock(d.root, async () => {
+      try {
+        return await action();
+      } finally {
+        await refreshWatcher();
+      }
+    });
   const claudeInventory = d.claudeInventory ?? createClaudeInventory({ root: d.root });
   const chromeStatus = d.chromeStatus ?? createChromeStatus(defaultChromeCheckDeps(() => cachedClaudeTools(d.root).browser.enabled, () => cachedClaudeTools(d.root).browser.browserUrl));
   const claudeMcp = d.claudeMcp ?? createClaudeMcp({ root: d.root, inventory: claudeInventory });
@@ -174,6 +197,38 @@ export function createHandlers(d: {
             if (error instanceof GateCheckError && error.code === 'bad-request') throw new SessionError('bad-request', error.message);
             throw error;
           });
+        case 'kit.fix.open':
+          return withScriptErrors(parallelWrite(() => parallel.openFix(command)));
+        case 'kit.fix.close':
+          return withScriptErrors(parallelWrite(() => parallel.closeFix(command)));
+        case 'kit.reservations.list':
+          return withScriptErrors(parallel.listReservations());
+        case 'kit.reservations.reserve':
+          return withScriptErrors(parallelWrite(() => parallel.reserve(command)));
+        case 'kit.reservations.release':
+          return withScriptErrors(parallelWrite(() => parallel.release(command)));
+        case 'kit.reservations.prune':
+          return withScriptErrors(parallelWrite(() => parallel.pruneReservations()));
+        case 'kit.mergeDrivers.status':
+          return withScriptErrors(parallel.mergeDriversStatus());
+        case 'kit.mergeDrivers.install':
+          return withScriptErrors(parallelWrite(() => parallel.installMergeDrivers()));
+        case 'kit.format.check':
+          return withScriptErrors(parallel.format(false));
+        case 'kit.format.apply':
+          return withScriptErrors(parallelWrite(() => parallel.format(true)));
+        case 'kit.mcp.status':
+          return withScriptErrors(mcp.status());
+        case 'kit.mcp.enable':
+          return withScriptErrors(parallelWrite(() => mcp.enable(command.enabled)));
+        case 'kit.mcp.project':
+          return withScriptErrors(parallelWrite(() => mcp.registerProject()));
+        case 'kit.mcp.repair':
+          return withScriptErrors(parallelWrite(() => mcp.repair()));
+        case 'kit.mcp.install':
+          return withScriptErrors(parallelWrite(() => mcp.install()));
+        case 'kit.mcp.decline':
+          return withScriptErrors(parallelWrite(() => mcp.decline()));
         case 'kit.tools.set': {
           const result = await setKitTool(d.root, command.change, command.expectedRevision);
           if (result.changed) {
@@ -265,6 +320,7 @@ export function createHandlers(d: {
           if (!entry) throw new SessionError('bad-request', `unknown verify app: ${command.app}`);
           if (!entry.levels.includes(command.level)) throw new SessionError('bad-request', `${command.app} has no ${command.level} verify`);
           const args = [command.app, command.level];
+          if (command.maxWorkers) args.push('--maxWorkers', String(command.maxWorkers));
           if (command.spec && command.cycle) args.push('--spec', command.spec, '--cycle', command.cycle);
           if (command.unit) args.push('--unit', command.unit);
           const runId = d.runner.verify(args, () => void d.watcher.refresh().catch(() => null));

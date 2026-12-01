@@ -1,4 +1,10 @@
+import { mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig } from 'vitest/config';
+
+const SANDBOX_USER_HOME = join(tmpdir(), 'sdd-harness-vitest-user-home');
+mkdirSync(SANDBOX_USER_HOME, { recursive: true });
 
 export default defineConfig({
   test: {
@@ -11,6 +17,12 @@ export default defineConfig({
     hookTimeout: 30000,
     // setup-agents runs setup-rtk.mjs for real in the integration suites: never download
     // the rtk binary from a test (rtk.integration.spec.ts unsets this for its own server).
-    env: { SDD_RTK_SKIP_INSTALL: '1' },
+    // The same goes for the MCP install: no spec may touch the real ~/.sdd-harness or the user-level
+    // configs of the agents; the specs that exercise it point these variables at their own tmpdir.
+    env: {
+      SDD_RTK_SKIP_INSTALL: '1',
+      SDD_USER_HOME: SANDBOX_USER_HOME,
+      SDD_HARNESS_HOME: join(SANDBOX_USER_HOME, '.sdd-harness'),
+    },
   },
 });

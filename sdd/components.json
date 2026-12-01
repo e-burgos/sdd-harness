@@ -2747,6 +2747,90 @@
             "change": "Creado"
           }
         ]
+      },
+      {
+        "id": "COMP-148",
+        "name": "FixOpenForm",
+        "type": "component",
+        "module": "studio-parallel-kit",
+        "spec": "sdd/specs/spec-e-burgos-034-studio-parallel-kit",
+        "path": "src/components/modules/fixes/FixOpenForm.tsx",
+        "status": "implemented",
+        "created_in_cycle": 1,
+        "updated_in_cycle": null,
+        "description": "Abre un fix desde Studio (kit.fix.open → sdd:fix): spec o repo, tipo, severidad, autor",
+        "consumes": [],
+        "created_at": "2026-12-01",
+        "changelog": [
+          {
+            "cycle": 1,
+            "date": "2026-12-01",
+            "change": "Creado"
+          }
+        ]
+      },
+      {
+        "id": "COMP-149",
+        "name": "FixCloseForm",
+        "type": "component",
+        "module": "studio-parallel-kit",
+        "spec": "sdd/specs/spec-e-burgos-034-studio-parallel-kit",
+        "path": "src/components/modules/fixes/FixCloseForm.tsx",
+        "status": "implemented",
+        "created_in_cycle": 1,
+        "updated_in_cycle": null,
+        "description": "Cierra un fix abierto con archivos y usage (kit.fix.close → sdd:fix close)",
+        "consumes": [],
+        "created_at": "2026-12-01",
+        "changelog": [
+          {
+            "cycle": 1,
+            "date": "2026-12-01",
+            "change": "Creado"
+          }
+        ]
+      },
+      {
+        "id": "COMP-150",
+        "name": "KitParallelView",
+        "type": "component",
+        "module": "studio-parallel-kit",
+        "spec": "sdd/specs/spec-e-burgos-034-studio-parallel-kit",
+        "path": "src/components/modules/kit/KitParallelView.tsx",
+        "status": "implemented",
+        "created_in_cycle": 1,
+        "updated_in_cycle": null,
+        "description": "Kit › Paralelo: estado y registro de merge drivers, formato de registros y reservas de ids",
+        "consumes": [],
+        "created_at": "2026-12-01",
+        "changelog": [
+          {
+            "cycle": 1,
+            "date": "2026-12-01",
+            "change": "Creado"
+          }
+        ]
+      },
+      {
+        "id": "COMP-151",
+        "name": "SpecReservations",
+        "type": "component",
+        "module": "studio-parallel-kit",
+        "spec": "sdd/specs/spec-e-burgos-034-studio-parallel-kit",
+        "path": "src/components/modules/specs/SpecReservations.tsx",
+        "status": "implemented",
+        "created_in_cycle": 1,
+        "updated_in_cycle": null,
+        "description": "Chips con las reservas de ids de la spec en su Resumen",
+        "consumes": [],
+        "created_at": "2026-12-01",
+        "changelog": [
+          {
+            "cycle": 1,
+            "date": "2026-12-01",
+            "change": "Creado"
+          }
+        ]
       }
     ]
   }

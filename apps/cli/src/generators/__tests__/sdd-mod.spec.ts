@@ -55,6 +55,15 @@ type SddModule = {
     command: string,
     output: unknown,
   ) => Promise<{ bound: Unit; worktree: string } | { rejected: string } | null>;
+  bindFromMcpTool: (
+    store: Store,
+    root: string,
+    session: Session,
+    tool: string,
+    output: unknown,
+  ) => Promise<{ bound: Unit; worktree: string } | { rejected: string } | null>;
+  isSddMcpTool: (tool: unknown) => boolean;
+  mcpBindMarker: (result: unknown) => string | null;
   bindFromEdit: (store: Store, s: Snapshot, filePath: string, session: Session) => Promise<Unit | null>;
   touchSession: (store: Store, root: string, session: Session) => Promise<Binding | null>;
   endSession: (store: Store, root: string, session: Session) => Promise<Binding | null>;
@@ -503,11 +512,93 @@ describe('sdd-mod: atadura de la sesión', () => {
     expect(await sdd.bindFromCommand(store, ROOT, session, 'pnpm sdd:use x', 'sin marcador')).toBeNull();
   });
 
+  it('sdd:fix ata la sesión al fix recién abierto (también con sdd-fix) y solo si está abierto', async () => {
+    const files = twoCycles({ '/repo/sdd/fixes.json': { fixes: [{ id: 'FIX-x-001-001', title: 'f', status: 'in-progress' }] } });
+    const store = memoryStore(files);
+    const fixUnit = { kind: 'fix', fix: 'FIX-x-001-001' } as const;
+    const marker = 'Opened FIX-x-001-001 (BUGFIX, high)\nSDD-BIND fix=FIX-x-001-001';
+    expect(await sdd.bindFromCommand(store, ROOT, session, 'pnpm sdd:fix orders "t" --type BUGFIX --severity high', marker)).toEqual({ bound: fixUnit, worktree: ROOT });
+    expect((await sdd.loadSnapshot(store, ROOT, session)).mine?.unit).toEqual(fixUnit);
+    expect(await sdd.bindFromCommand(store, ROOT, session, 'node sdd/scripts/sdd-fix.mjs - "t" --type FIX --severity low', marker)).toEqual({ bound: fixUnit, worktree: ROOT });
+    expect(await sdd.bindFromCommand(store, ROOT, session, 'pnpm sdd:fix orders "t"', 'SDD-BIND fix=FIX-x-001-009')).toEqual({ rejected: expect.stringContaining('FIX-x-001-009') });
+  });
+
+  it('una tool mcp__sdd__ ata la sesión con la marca SDD-BIND del resultado (use, gate y fix_open)', async () => {
+    const files = twoCycles({ '/repo/sdd/fixes.json': { fixes: [{ id: 'FIX-x-001-001', title: 'f', status: 'pending' }] } });
+    const store = memoryStore(files);
+    const marker = 'SDD-BIND spec=spec-x-001-a cycle=cycle-01';
+    const block = (text: string) => ({ content: [{ type: 'text', text }], isError: false });
+
+    expect(await sdd.bindFromMcpTool(store, ROOT, session, 'mcp__sdd__sdd_use', block(`{"ok":true}\n${marker}`))).toEqual({ bound: unit, worktree: ROOT });
+    expect((await sdd.loadSnapshot(store, ROOT, session)).mine?.source).toBe('sdd-use');
+    expect(await sdd.bindFromMcpTool(store, ROOT, session, 'mcp__sdd__sdd_gate', { result: block(marker), text: 'ok' })).toEqual({ bound: unit, worktree: ROOT });
+    expect((await sdd.loadSnapshot(store, ROOT, session)).mine?.source).toBe('gate-b');
+    expect(await sdd.bindFromMcpTool(store, ROOT, session, 'mcp__sdd__sdd_fix_open', block('SDD-BIND fix=FIX-x-001-001'))).toEqual({ bound: { kind: 'fix', fix: 'FIX-x-001-001' }, worktree: ROOT });
+    expect((await sdd.loadSnapshot(store, ROOT, session)).mine?.unit).toEqual({ kind: 'fix', fix: 'FIX-x-001-001' });
+  });
+
+  it('las tools de otros servidores, sin marca o sobre una unidad cerrada no atan', async () => {
+    const store = memoryStore(twoCycles());
+    const marker = 'SDD-BIND spec=spec-x-001-a cycle=cycle-01';
+    expect(sdd.isSddMcpTool('mcp__sdd__sdd_use')).toBe(true);
+    expect(sdd.isSddMcpTool('mcp__other__sdd_use')).toBe(false);
+    expect(sdd.isSddMcpTool(undefined)).toBe(false);
+    expect(await sdd.bindFromMcpTool(store, ROOT, session, 'mcp__other__sdd_use', marker)).toBeNull();
+    expect(await sdd.bindFromMcpTool(store, ROOT, session, 'mcp__sdd__sdd_status', 'project: x')).toBeNull();
+    expect(await sdd.bindFromMcpTool(store, ROOT, session, 'mcp__sdd__sdd_use', 'SDD-BIND spec=spec-x-001-a cycle=cycle-09')).toEqual({
+      rejected: expect.stringContaining('spec-x-001-a/cycle-09'),
+    });
+    expect((await sdd.loadSnapshot(store, ROOT, session)).mine).toBeNull();
+  });
+
+  it('una tool de lectura no ata aunque su salida termine en una marca, ni con structuredContent.marker (B6)', async () => {
+    const store = memoryStore(twoCycles());
+    const marker = 'SDD-BIND spec=spec-x-001-a cycle=cycle-01';
+    const block = (text: string, structured?: unknown) => ({ content: [{ type: 'text', text }], ...(structured ? { structuredContent: structured } : {}) });
+    for (const tool of ['mcp__sdd__sdd_context', 'mcp__sdd__sdd_status', 'mcp__sdd__sdd_validate', 'mcp__sdd__sdd_fix_close']) {
+      expect(await sdd.bindFromMcpTool(store, ROOT, session, tool, block(`# contexto\n${marker}`, { marker }))).toBeNull();
+    }
+    expect((await sdd.loadSnapshot(store, ROOT, session)).mine).toBeNull();
+  });
+
+  it('el set de tools que atan sale del catálogo (binds: true) cuando existe', async () => {
+    const catalog = { commands: [{ name: 'use', binds: true }, { name: 'gate', binds: false }, { name: 'context', binds: false }] };
+    const store = memoryStore(twoCycles({ '/repo/sdd/commands.json': catalog }));
+    const marker = 'SDD-BIND spec=spec-x-001-a cycle=cycle-01';
+    expect(await sdd.bindFromMcpTool(store, ROOT, session, 'mcp__sdd__sdd_gate', marker)).toBeNull();
+    expect(await sdd.bindFromMcpTool(store, ROOT, session, 'mcp__sdd__sdd_use', marker)).toEqual({ bound: unit, worktree: ROOT });
+  });
+
+  it('acepta la marca solo como última línea del texto o en structuredContent.marker', async () => {
+    const store = memoryStore(twoCycles());
+    const marker = 'SDD-BIND spec=spec-x-001-a cycle=cycle-01';
+    const block = (text: string, structured?: unknown) => ({ content: [{ type: 'text', text }], ...(structured ? { structuredContent: structured } : {}) });
+    expect(await sdd.bindFromMcpTool(store, ROOT, session, 'mcp__sdd__sdd_use', block(`${marker}\nsigue texto`))).toBeNull();
+    expect(await sdd.bindFromMcpTool(store, ROOT, session, 'mcp__sdd__sdd_use', block('{"ok":true}', { ok: true, marker }))).toEqual({ bound: unit, worktree: ROOT });
+    expect(sdd.mcpBindMarker({ result: block('{"ok":true}', { marker: 'no es marca' }) })).toBeNull();
+    expect(sdd.mcpBindMarker(block(`{"ok":true}\n${marker}\n`))).toBe(marker);
+  });
+
+  it('rechaza una marca cuyo worktree no es de este repo (fix de otro repositorio vía project)', async () => {
+    const files = twoCycles({ '/other/sdd/fixes.json': { fixes: [{ id: 'FIX-y-001-001', title: 'f', status: 'pending' }] } });
+    const store = memoryStore(files);
+    const outcome = await sdd.bindFromMcpTool(store, ROOT, session, 'mcp__sdd__sdd_fix_open', 'SDD-BIND fix=FIX-y-001-001 worktree=%2Fother');
+    expect(outcome).toEqual({ rejected: expect.stringContaining('/other no es un worktree') });
+    expect((await sdd.loadSnapshot(store, ROOT, session)).mine).toBeNull();
+  });
+
+  it('con el mod apagado una tool MCP no ata nada', async () => {
+    const store = memoryStore(twoCycles({ '/repo/sdd/tools.json': { claude_mod: { enabled: false } } }));
+    expect(await sdd.bindFromMcpTool(store, ROOT, session, 'mcp__sdd__sdd_use', 'SDD-BIND spec=spec-x-001-a cycle=cycle-01')).toBeNull();
+  });
+
   it('outputText junta string, stdout/stderr y result.stdout', () => {
     expect(sdd.outputText('a')).toBe('a');
     expect(sdd.outputText({ stdout: 'o', stderr: 'e' })).toBe('o\ne');
     expect(sdd.outputText({ result: { stdout: 'o' }, text: 't' })).toBe('o\nt');
     expect(sdd.outputText(undefined)).toBe('');
+    expect(sdd.outputText({ content: [{ type: 'text', text: 'a' }, { type: 'text', text: 'b' }] })).toBe('a\nb');
+    expect(sdd.outputText([{ text: 'x' }, 'y'])).toBe('x\ny');
   });
 
   it('touch refresca updated_at y end escribe ended_at: la sesión deja de contar', async () => {

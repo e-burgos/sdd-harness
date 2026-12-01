@@ -5,6 +5,8 @@ description: Skill del Agente Planner SDD. Convierte historias de usuario en tas
 
 # Skill: sdd-planner
 
+> **Operación** (contexto del rol, índice de tasks, validación): skill `sdd-kit` → `roles/planner.md`.
+
 ## Input que necesita
 
 - `functional.md` del ciclo — historias de usuario y requisitos (output del Funcional)
@@ -16,7 +18,7 @@ description: Skill del Agente Planner SDD. Convierte historias de usuario en tas
 
 - `sdd/specs/{spec-id}/cycles/cycle-[XX]/planner.md` — sprint plan legible
 - `sdd/specs/{spec-id}/cycles/cycle-[XX]/tasks.json` — tasks canónicas del ciclo
-  (template en `sdd-file-structure` §3.3b; luego `pnpm sdd:rebuild-tasks-index && pnpm sdd:validate`)
+  (template en `sdd-file-structure` §3.3b; luego regenerar el índice y validar: skill `sdd-kit` → `roles/planner.md`)
 
 ## Reglas de descomposición (expertise del rol)
 

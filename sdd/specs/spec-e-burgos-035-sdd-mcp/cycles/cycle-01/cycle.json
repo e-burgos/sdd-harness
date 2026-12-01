@@ -1,0 +1,198 @@
+{
+  "$schema": "../../../../schemas/cycle.schema.json",
+  "cycle": 1,
+  "module": "sdd-mcp",
+  "spec": "spec-e-burgos-035-sdd-mcp",
+  "apps": [
+    "apps/cli"
+  ],
+  "phase": "catalog-and-server",
+  "flow": "full",
+  "objectives": [
+    "Catálogo único de comandos y servidor MCP sdd con tools tipadas, proyectos, estado, contexto y resources; registro de proyecto y ataduras del mod (US-2, US-4, US-5, US-6)"
+  ],
+  "status": "completed",
+  "started_at": "2026-12-01",
+  "completed_at": "2026-12-01",
+  "documents": {
+    "brief": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-01/brief.yaml",
+    "functional": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-01/functional.md",
+    "planner": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-01/planner.md",
+    "architect": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-01/architect.md",
+    "tasks": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-01/tasks.json"
+  },
+  "artifacts": [],
+  "metrics": {
+    "tasks_total": 6,
+    "tasks_completed": 6,
+    "story_points": 16,
+    "files_created": [
+      "apps/cli/src/generators/__tests__/sdd-mcp-setup.integration.spec.ts",
+      "apps/cli/src/generators/__tests__/sdd-mcp.integration.spec.ts",
+      "apps/cli/src/utils/__tests__/mcp-catalog.spec.ts",
+      "apps/cli/templates/sdd/commands.json",
+      "apps/cli/templates/sdd/schemas/commands.schema.json",
+      "apps/cli/templates/sdd/scripts/lib/mcp-catalog.mjs",
+      "apps/cli/templates/sdd/scripts/lib/mcp-exec.mjs",
+      "apps/cli/templates/sdd/scripts/lib/mcp-projects.mjs",
+      "apps/cli/templates/sdd/scripts/lib/mcp-register.mjs",
+      "apps/cli/templates/sdd/scripts/lib/mcp-resources.mjs",
+      "apps/cli/templates/sdd/scripts/lib/mcp-server.mjs",
+      "apps/cli/templates/sdd/scripts/lib/mcp-status.mjs",
+      "apps/cli/templates/sdd/scripts/lib/mcp-tools.mjs",
+      "apps/cli/templates/sdd/scripts/sdd-mcp-setup.mjs",
+      "apps/cli/templates/sdd/scripts/sdd-mcp.mjs"
+    ],
+    "files_modified": [
+      "apps/cli/src/generators/__tests__/sdd-mod.spec.ts",
+      "apps/cli/src/generators/__tests__/tucu-ui.integration.spec.ts",
+      "apps/cli/templates/sdd/README.md",
+      "apps/cli/templates/sdd/catalog.json",
+      "apps/cli/templates/sdd/documentation/en/HOW-TO-USE-SDD.md",
+      "apps/cli/templates/sdd/documentation/en/README.md",
+      "apps/cli/templates/sdd/documentation/es/HOW-TO-USE-SDD.md",
+      "apps/cli/templates/sdd/documentation/es/README.md",
+      "apps/cli/templates/sdd/schemas/tools.schema.json",
+      "apps/cli/templates/sdd/scripts/setup-agents.ps1",
+      "apps/cli/templates/sdd/scripts/setup-agents.sh",
+      "apps/cli/templates/sdd/scripts/validate-sdd.mjs",
+      "apps/cli/templates/sdd/skills/sdd-mod/hooks/.src/register.tsx",
+      "apps/cli/templates/sdd/skills/sdd-mod/hooks/.src/sdd.ts",
+      "apps/cli/templates/sdd/templates/nx-workspace/package.json",
+      "apps/cli/templates/sdd/tools.json"
+    ],
+    "files_deleted": [],
+    "usage": {
+      "tokens_in": 384325,
+      "tokens_out": 67824,
+      "approx": true,
+      "source": "declared-estimate",
+      "by_tier": {
+        "claude/opus": {
+          "tokens_in": 102000,
+          "tokens_out": 18000,
+          "approx": true,
+          "source": "declared-estimate"
+        },
+        "claude/sonnet": {
+          "tokens_in": 282325,
+          "tokens_out": 49824,
+          "approx": true,
+          "source": "agent-usage-notification"
+        }
+      },
+      "by_agent": [
+        {
+          "agent": "orchestrator",
+          "label": "solo: brief, functional, planner, architect y revisión",
+          "provider_model": "claude/opus",
+          "effort": "high",
+          "tokens_in": 102000,
+          "tokens_out": 18000,
+          "tokens_total": 120000,
+          "source": "declared-estimate",
+          "approx": true,
+          "recorded_at": "2026-12-01"
+        },
+        {
+          "agent": "implementor-back",
+          "label": "TASK-001 Catálogo commands.json + schema + test de contrato",
+          "provider_model": "claude/sonnet",
+          "effort": "high",
+          "tokens_in": 52936,
+          "tokens_out": 9342,
+          "tokens_total": 62278,
+          "source": "agent-usage-notification",
+          "approx": true,
+          "recorded_at": "2026-12-01"
+        },
+        {
+          "agent": "implementor-back",
+          "label": "TASK-002 Servidor MCP: lib/mcp-server.mjs (JSON-RPC stdio, schema, validador, argv, ejecución) y sdd-mcp.mjs",
+          "provider_model": "claude/sonnet",
+          "effort": "high",
+          "tokens_in": 88227,
+          "tokens_out": 15570,
+          "tokens_total": 103797,
+          "source": "agent-usage-notification",
+          "approx": true,
+          "recorded_at": "2026-12-01"
+        },
+        {
+          "agent": "implementor-back",
+          "label": "TASK-003 Proyectos y contexto: sdd_projects, sdd_status, sdd_context y resources",
+          "provider_model": "claude/sonnet",
+          "effort": "high",
+          "tokens_in": 52936,
+          "tokens_out": 9342,
+          "tokens_total": 62278,
+          "source": "agent-usage-notification",
+          "approx": true,
+          "recorded_at": "2026-12-01"
+        },
+        {
+          "agent": "implementor-back",
+          "label": "TASK-004 Registro de proyecto: sdd-mcp-setup.mjs, interruptor sdd_mcp, setup-agents y sdd:mcp",
+          "provider_model": "claude/sonnet",
+          "effort": "high",
+          "tokens_in": 35291,
+          "tokens_out": 6228,
+          "tokens_total": 41519,
+          "source": "agent-usage-notification",
+          "approx": true,
+          "recorded_at": "2026-12-01"
+        },
+        {
+          "agent": "implementor-back",
+          "label": "TASK-005 Mod: ataduras desde sdd:fix y mcp__sdd__*",
+          "provider_model": "claude/sonnet",
+          "effort": "high",
+          "tokens_in": 17645,
+          "tokens_out": 3114,
+          "tokens_total": 20759,
+          "source": "agent-usage-notification",
+          "approx": true,
+          "recorded_at": "2026-12-01"
+        },
+        {
+          "agent": "implementor-back",
+          "label": "TASK-006 Integración MCP real por stdio, validador, docs y cierre",
+          "provider_model": "claude/sonnet",
+          "effort": "high",
+          "tokens_in": 35290,
+          "tokens_out": 6228,
+          "tokens_total": 41518,
+          "source": "agent-usage-notification",
+          "approx": true,
+          "recorded_at": "2026-12-01"
+        }
+      ]
+    },
+    "tasks_skipped": 0
+  },
+  "tables_created": [],
+  "endpoints_implemented": [],
+  "components_created": [],
+  "issues_found": [
+    "sdd:task lleva el verbo al final: el catálogo suma suffix al schema",
+    "sdd-pack ignora --json en una corrida normal: sdd_context usa --stdout y calcula las stats",
+    "Un segundo on(tool.call) sin matcher lo rechaza claude plugin validate: la atadura MCP va en el tool.call genérico",
+    "Las respuestas JSON-RPC pueden llegar fuera de orden (se emparejan por id)"
+  ],
+  "reviewer_report": {
+    "approved": true,
+    "date": "2026-12-01",
+    "ca_results": {
+      "US-2": "PASS - 20 tools del catálogo + 3 propias con inputSchema; argumentos inválidos rechazados antes de ejecutar (prueba manual con spec \"--evil\"); contrato catálogo ↔ --help ↔ package.json",
+      "US-4": "PASS - sdd_projects y argumento project; dos repos con catálogos distintos en integración",
+      "US-5": "PASS - sdd_status en pocas líneas sobre examples/studio-034; sdd_context sobre sdd-pack; resources de solo lectura",
+      "US-6": "PASS - mod ata desde pnpm sdd:fix y desde mcp__sdd__* (4 specs); claude plugin validate OK",
+      "CA-R.1": "PASS - setup-agents registra sdd en .mcp.json y .gemini/settings.json de este repo y del ejemplo sin pisar otras entradas"
+    },
+    "tests": {
+      "apps/cli": "typecheck + 1177 tests (11 skipped) + build; sesión stdio real en integración y con claude -p --mcp-config (haiku)"
+    },
+    "notes": "Kit refrescado en sdd/ con la CLI local; MCP registrado a nivel proyecto en este repo.",
+    "follow_ups": []
+  }
+}

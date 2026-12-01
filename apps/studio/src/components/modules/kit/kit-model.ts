@@ -13,6 +13,8 @@ export type MemoryKind = 'lessons' | 'journal';
 export type KitView =
   | { kind: 'capabilities'; which: CapabilityKind }
   | { kind: 'tools' }
+  | { kind: 'parallel' }
+  | { kind: 'mcp' }
   | { kind: 'doc'; doc: KitDocId }
   | { kind: 'schemas' }
   | { kind: 'context' }
@@ -20,6 +22,8 @@ export type KitView =
   | { kind: 'memory'; which: MemoryKind };
 
 export const KIT_TOOLS_SELECTION = 'tools';
+export const KIT_PARALLEL_SELECTION = 'parallel';
+export const KIT_MCP_SELECTION = 'mcp';
 
 export const kitSelectionOf = (view: KitView): string => {
   switch (view.kind) {
@@ -27,6 +31,10 @@ export const kitSelectionOf = (view: KitView): string => {
       return view.which;
     case 'tools':
       return KIT_TOOLS_SELECTION;
+    case 'parallel':
+      return KIT_PARALLEL_SELECTION;
+    case 'mcp':
+      return KIT_MCP_SELECTION;
     case 'doc':
       return `doc:${view.doc}`;
     case 'schemas':
@@ -44,6 +52,8 @@ export function parseKitSelection(value: string | null): KitView | null {
   if (value === null) return null;
   if (value === 'skills' || value === 'prompts' || value === 'agents') return { kind: 'capabilities', which: value };
   if (value === KIT_TOOLS_SELECTION) return { kind: 'tools' };
+  if (value === KIT_PARALLEL_SELECTION) return { kind: 'parallel' };
+  if (value === KIT_MCP_SELECTION) return { kind: 'mcp' };
   if (value === 'schemas') return { kind: 'schemas' };
   if (value === 'context') return { kind: 'context' };
   if (value === 'harness') return { kind: 'harness' };
@@ -125,6 +135,8 @@ export function kitSearchTerms(view: KitView, snapshot: WorkspaceSnapshot | null
     case 'harness':
       return entries ? names(entriesOf(entries, 'harness')) : [];
     case 'tools':
+    case 'parallel':
+    case 'mcp':
       return [];
   }
 }

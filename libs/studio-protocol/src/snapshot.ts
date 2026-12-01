@@ -132,6 +132,7 @@ export const KitToolsState = z.object({
   modEnabled: z.boolean().nullable(),
   gate: GateMode.nullable(),
   modLinked: z.boolean(),
+  sddMcpEnabled: z.boolean().optional().catch(undefined),
   revision: ToolsRevision.nullable(),
   exempt: z.array(z.string().min(1).max(256)).max(64).optional().catch(undefined),
 });
@@ -206,6 +207,7 @@ export const WorkspaceSnapshot = z.object({
   github: SnapshotGithub.optional().catch(undefined),
   verifyConfig: z.array(VerifyConfigEntry).max(MAX_VERIFY_APPS).optional().catch(undefined),
   verifyLease: VerifyLeaseSummary.nullable().optional().catch(undefined),
+  verifyMaxWorkers: z.number().int().min(1).max(64).nullable().optional().catch(undefined),
   stale: z.array(Area),
 });
 export type WorkspaceSnapshot = z.infer<typeof WorkspaceSnapshot>;

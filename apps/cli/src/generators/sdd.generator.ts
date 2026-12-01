@@ -15,6 +15,7 @@ import {
 } from './project-md.js';
 import type { WorkspaceOptions } from './workspace.generator.js';
 import type { AppSpec } from './app.generator.js';
+import { ensurePrettierIgnore } from './prettier-ignore.generator.js';
 import { describeAppStack, resolveMfeShell } from './app-types.js';
 
 /**
@@ -100,6 +101,7 @@ export async function generateSDD(
 
   if (install.mergePackageJson) {
     await ensureHarnessPackageJson(root, opts.projectName);
+    await ensurePrettierIgnore(root);
   }
 
   if (previousProjectMd !== null) {

@@ -8,11 +8,12 @@ model: sonnet
 
 ## Skills disponibles
 
-| Skill                | Path                                     | Propósito                                                                         |
-| -------------------- | ---------------------------------------- | --------------------------------------------------------------------------------- |
-| `sdd-planner`        | `sdd/skills/sdd-planner/SKILL.md`        | Guía del rol: tasks, story points, bloques                                         |
-| `sdd-file-structure` | `sdd/skills/sdd-file-structure/SKILL.md` | Template y path del planner.md                                                    |
-| `sdd-data-schemas`   | `sdd/skills/sdd-data-schemas/SKILL.md`   | Schema del tasks.json del ciclo                                                   |
+| Skill | Path | Propósito |
+| --- | --- | --- |
+| `sdd-planner` | `sdd/skills/sdd-planner/SKILL.md` | Guía del rol: tasks, story points, bloques |
+| `sdd-kit` | `sdd/skills/sdd-kit/SKILL.md` | Cómo operar el kit con el MCP `sdd` o `pnpm sdd:*`: tu playbook es `roles/planner.md` |
+| `sdd-file-structure` | `sdd/skills/sdd-file-structure/SKILL.md` | Template y path del planner.md |
+| `sdd-data-schemas` | `sdd/skills/sdd-data-schemas/SKILL.md` | Schema del tasks.json del ciclo |
 
 ---
 
@@ -54,7 +55,7 @@ Tu contexto es el paquete que te indica el orquestador: leelo entero antes de em
 
 `sdd/specs/{spec-id}/cycles/cycle-[XX]/planner.md` y `…/tasks.json` (schema `sdd/schemas/cycle-tasks.schema.json`):
 `estimation_hours` y `story_points` en cada task, `"tasks_generated": true` en `prerequisites`.
-Al terminar: `pnpm sdd:rebuild-tasks-index` y `pnpm sdd:validate`.
+Al terminar: regenerar el índice y validar (skill `sdd-kit` → `roles/planner.md`).
 
 ## Reglas
 

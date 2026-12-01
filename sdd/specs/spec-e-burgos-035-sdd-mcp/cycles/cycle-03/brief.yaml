@@ -1,0 +1,27 @@
+# sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-03/brief.yaml
+# Generado por: sdd-orchestrator (solo, flow full)
+
+cycle: 3
+module: sdd-mcp
+phase: skill-and-agents
+flow: full
+date: 2026-12-01
+estimated_weeks: 1
+app_context: sdd/context/apps/cli/context_prompt.md
+
+objective: |
+  Todo agente entiende el kit y cómo operarlo sin listas de comandos copiadas: skill `sdd-kit` con playbooks por
+  situación y por rol (tool MCP + `pnpm` equivalente), validada contra el catálogo; agentes, steward, skills de rol y
+  prompts apuntan a su playbook; la regla cero de los arneses anuncia el kit y el MCP; medición de contexto antes/después.
+
+scope:
+  - US-1 descubrimiento (línea fija en la regla cero + skill)
+  - US-5 contexto mínimo (playbooks + sdd_context/sdd_status en lugar de leer registros completos)
+  - Arreglo del hueco detectado: orquestador, arquitecto, reviewer y steward no conocían sdd:reserve, sdd:fix,
+    merge drivers, sdd:format ni --closing
+
+out_of_scope:
+  - Studio (cycle-04)
+
+decisions_from_dev:
+  - "2026-12-01: crear skills para que los agentes entiendan cómo utilizar el kit; que todos sepan que hay un kit y un MCP"

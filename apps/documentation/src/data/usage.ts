@@ -1196,6 +1196,19 @@ const WORKING: UsageTab = {
       ],
     },
     {
+      kind: 'table',
+      title: 'Operar el kit sin armar flags (0.25.0)',
+      head: ['Querés…', 'Corré (o pedí la tool MCP)'],
+      rows: [
+        ['Abrir un fix completo, con su documento y la atadura de la sesión', 'pnpm sdd:fix — y pnpm sdd:fix close para cerrarlo con usage (tools sdd_fix_open / sdd_fix_close)'],
+        ['Reservar ids EP-/COMP- y un prefijo de migración antes de trabajar en paralelo', 'pnpm sdd:reserve — sdd:validate avisa, o falla con "policy": "error", si una spec usa ids fuera de su reserva'],
+        ['Que dos ramas toquen los mismos registros sin conflicto', 'Merge drivers de git por id: se registran con setup-agents, pnpm sdd:merge-drivers o harness configure merge-drivers'],
+        ['Dejar los registros JSON en formato canónico', 'pnpm sdd:format (o --check para solo informar y salir con 1 si hay archivos fuera de formato)'],
+        ['Acotar el paralelismo de la verificación', 'pnpm sdd:verify <app> quick|full --maxWorkers N — sin flag manda global.json → verify.max_workers y, si falta, la mitad de los núcleos; el marcador {max_workers} y la variable SDD_MAX_WORKERS lo propagan'],
+        ['Que cualquier agente opere el kit con tools tipadas', 'El MCP sdd (pnpm sdd:mcp o harness mcp install); la skill sdd-kit trae los playbooks por situación y por rol. SDD_HARNESS_HOME y SDD_USER_HOME redirigen la instalación de máquina (tests y CI)'],
+      ],
+    },
+    {
       kind: 'cards',
       title: 'Las cuatro cosas que no cambian nunca',
       items: [

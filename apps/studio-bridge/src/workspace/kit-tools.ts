@@ -31,12 +31,13 @@ export function computeToolsRevision(raw: Buffer | string): string {
 const asRecord = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 
-export function effectiveToolsValues(doc: ToolsDocument): { rtkEnabled: boolean; modEnabled: boolean; gate: 'block' | 'warn' } {
+export function effectiveToolsValues(doc: ToolsDocument): { rtkEnabled: boolean; modEnabled: boolean; gate: 'block' | 'warn'; sddMcpEnabled: boolean } {
   const mod = asRecord(doc.claude_mod);
   return {
     rtkEnabled: asRecord(doc.rtk).enabled !== false,
     modEnabled: mod.enabled === true,
     gate: mod.gate === 'warn' ? 'warn' : 'block',
+    sddMcpEnabled: asRecord(doc.sdd_mcp).enabled !== false,
   };
 }
 

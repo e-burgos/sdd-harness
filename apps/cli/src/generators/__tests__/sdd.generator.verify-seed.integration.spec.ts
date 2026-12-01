@@ -61,8 +61,8 @@ describe.skipIf(process.platform === 'win32')('seedVerifyEntries con el script r
     seedVerifyEntries(root);
 
     const entry = (await verify())['apps/verify-seed'];
-    expect(entry.quick).toEqual(['pnpm run lint', 'pnpm run test']);
-    expect(entry.full).toEqual(['pnpm run lint', 'pnpm run test', 'pnpm run build']);
+    expect(entry.quick).toEqual(['pnpm run lint', 'pnpm run test --maxWorkers={max_workers}']);
+    expect(entry.full).toEqual(['pnpm run lint', 'pnpm run test --maxWorkers={max_workers}', 'pnpm run build']);
   });
 
   it('un subproyecto nuevo suma su entrada y la que el dev editó queda intacta', async () => {

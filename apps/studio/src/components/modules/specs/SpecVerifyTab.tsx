@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { z } from 'zod';
 import type { SpecSummary, VerifyLevel, VerifyResultSummary } from '@sdd-studio/protocol';
-import { Button, EmptyState } from '@e-burgos/tucu-ui';
+import { Button, EmptyState, Input } from '@e-burgos/tucu-ui';
 import { bridgeErrorText } from '@/lib/bridge/error-text';
 import { BridgeError } from '@/lib/bridge/client';
 import { useT, type TFunction } from '@/lib/i18n/i18n';
 import { agoText, formatDuration, KIT_EXECUTION, shortCommit, tailLines, verifyExitKind } from '@/lib/kit-execution';
 import { useNav } from '@/lib/nav/use-nav';
+import { parseWorkers } from '@/lib/parallel-form';
 import { currentCycleOf } from '@/lib/sdd-status';
 import { useBridgeFeatures } from '@/lib/use-bridge-features';
 import { useCollapsedState, type CollapsedState } from '@/lib/use-collapsed-state';
@@ -105,6 +106,7 @@ export function SpecVerifyTab({ spec }: { spec: SpecSummary }) {
   const [active, setActive] = useState<{ runId: string; app: string; level: VerifyLevel } | null>(null);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [workers, setWorkers] = useState('');
   const activeRun = useStudio((s) => (active ? s.runs[active.runId] : undefined));
   if (!snapshot) return null;
 
@@ -114,13 +116,16 @@ export function SpecVerifyTab({ spec }: { spec: SpecSummary }) {
   const results = shown.verifyResults ?? [];
   const config = snapshot.verifyConfig ?? [];
   const canRun = supports(KIT_EXECUTION);
-  const running = starting || (active !== null && activeRun !== undefined && activeRun.exitCode === null);
+  const canCapWorkers = supports('kit-parallel');
+  const maxWorkers = canCapWorkers ? parseWorkers(workers) : null;
+  const workersInvalid = maxWorkers === 'invalid';
+  const running = starting || workersInvalid || (active !== null && activeRun !== undefined && activeRun.exitCode === null);
 
   const run = async (app: string, level: VerifyLevel) => {
     setError(null);
     setStarting(true);
     try {
-      const { runId } = RunResult.parse(await client.request({ cmd: 'kit.verify.run', app, level, spec: spec.id, cycle: shown.cycle }));
+      const { runId } = RunResult.parse(await client.request({ cmd: 'kit.verify.run', app, level, spec: spec.id, cycle: shown.cycle, ...(typeof maxWorkers === 'number' ? { maxWorkers } : {}) }));
       store.getState().startRun({ runId, name: 'verify', args: [app, level] });
       setActive({ runId, app, level });
     } catch (e) {
@@ -160,6 +165,29 @@ export function SpecVerifyTab({ spec }: { spec: SpecSummary }) {
                 </li>
               ))}
             </ul>
+          )}
+          {canCapWorkers && config.length > 0 && (
+            <div data-testid="verify-workers" className="flex flex-wrap items-center gap-2 text-copy text-ink-300">
+              <label htmlFor="verify-workers-input">{t('parallel.verify.workers')}</label>
+              <Input
+                id="verify-workers-input"
+                value={workers}
+                inputMode="numeric"
+                placeholder={t('parallel.verify.placeholder')}
+                aria-invalid={workersInvalid}
+                onChange={(event) => setWorkers(event.target.value)}
+                className="w-24"
+                inputClassName="h-auto sm:h-auto rounded-md px-2 py-1 text-ui"
+              />
+              <span data-testid="verify-workers-default" className="text-meta text-ink-400">
+                {snapshot.verifyMaxWorkers ? t('parallel.verify.default', { n: snapshot.verifyMaxWorkers }) : t('parallel.verify.defaultNone')}
+              </span>
+              {workersInvalid && (
+                <span role="alert" className="text-meta text-roseish">
+                  {t('parallel.verify.invalid')}
+                </span>
+              )}
+            </div>
           )}
           {error && (
             <p role="alert" className="text-copy text-roseish">

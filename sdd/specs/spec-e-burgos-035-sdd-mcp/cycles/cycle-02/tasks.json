@@ -1,0 +1,238 @@
+{
+  "$schema": "../../../../schemas/cycle-tasks.schema.json",
+  "spec": "spec-e-burgos-035-sdd-mcp",
+  "cycle": 2,
+  "module": "sdd-mcp",
+  "apps": [
+    "apps/cli"
+  ],
+  "flow": "full",
+  "user_stories_generated": true,
+  "prerequisites": {
+    "tasks_generated": true
+  },
+  "tasks": [
+    {
+      "id": "TASK-001",
+      "title": "lib/mcp-machine.mjs: rutas de máquina, decisión, copia versionada del servidor y registro de proyectos",
+      "user_stories": [
+        "US-3",
+        "US-4"
+      ],
+      "estimation_hours": 1.5,
+      "story_points": 3,
+      "depends_on": [],
+      "status": "done",
+      "files": [
+        "apps/cli/templates/sdd/scripts/lib/mcp-machine.mjs",
+        "apps/cli/templates/sdd/scripts/lib/mcp-projects.mjs",
+        "apps/cli/templates/sdd/scripts/lib/mcp-server.mjs",
+        "apps/cli/templates/sdd/scripts/sdd-mcp.mjs"
+      ],
+      "usage": {
+        "provider_model": "claude/sonnet",
+        "effort": "high",
+        "agent": "implementor-back",
+        "tokens_in": 60627,
+        "tokens_out": 10699,
+        "tokens_total": 71326,
+        "approx": true,
+        "source": "agent-usage-notification",
+        "recorded_at": "2026-12-01"
+      }
+    },
+    {
+      "id": "TASK-002",
+      "title": "lib/mcp-user-harness.mjs: registro a nivel usuario en Claude Code, Gemini, VS Code y Codex",
+      "user_stories": [
+        "US-3"
+      ],
+      "estimation_hours": 1.5,
+      "story_points": 3,
+      "depends_on": [
+        "TASK-001"
+      ],
+      "status": "done",
+      "files": [
+        "apps/cli/templates/sdd/scripts/lib/mcp-user-harness.mjs"
+      ],
+      "usage": {
+        "provider_model": "claude/sonnet",
+        "effort": "high",
+        "agent": "implementor-back",
+        "tokens_in": 60627,
+        "tokens_out": 10699,
+        "tokens_total": 71326,
+        "approx": true,
+        "source": "agent-usage-notification",
+        "recorded_at": "2026-12-01"
+      }
+    },
+    {
+      "id": "TASK-003",
+      "title": "sdd-mcp-setup.mjs: install, uninstall, repair, decision y status; setup-agents repara",
+      "user_stories": [
+        "US-3"
+      ],
+      "estimation_hours": 1,
+      "story_points": 2,
+      "depends_on": [
+        "TASK-002"
+      ],
+      "status": "done",
+      "files": [
+        "apps/cli/templates/sdd/scripts/sdd-mcp-setup.mjs",
+        "apps/cli/templates/sdd/scripts/setup-agents.ps1",
+        "apps/cli/templates/sdd/scripts/setup-agents.sh"
+      ],
+      "usage": {
+        "provider_model": "claude/sonnet",
+        "effort": "high",
+        "agent": "implementor-back",
+        "tokens_in": 40418,
+        "tokens_out": 7133,
+        "tokens_total": 47551,
+        "approx": true,
+        "source": "agent-usage-notification",
+        "recorded_at": "2026-12-01"
+      }
+    },
+    {
+      "id": "TASK-004",
+      "title": "Hook de la regla cero con estado del MCP y aviso de sdd:validate",
+      "user_stories": [
+        "US-1"
+      ],
+      "estimation_hours": 0.5,
+      "story_points": 1,
+      "depends_on": [
+        "TASK-001"
+      ],
+      "status": "done",
+      "files": [
+        "apps/cli/templates/sdd/scripts/rule-zero-hook.mjs",
+        "apps/cli/templates/sdd/scripts/validate-sdd.mjs"
+      ],
+      "usage": {
+        "provider_model": "claude/sonnet",
+        "effort": "high",
+        "agent": "implementor-back",
+        "tokens_in": 20209,
+        "tokens_out": 3566,
+        "tokens_total": 23775,
+        "approx": true,
+        "source": "agent-usage-notification",
+        "recorded_at": "2026-12-01"
+      }
+    },
+    {
+      "id": "TASK-005",
+      "title": "CLI: harness mcp install|status|uninstall y pregunta única en init/update",
+      "user_stories": [
+        "US-3"
+      ],
+      "estimation_hours": 1,
+      "story_points": 2,
+      "depends_on": [
+        "TASK-003"
+      ],
+      "status": "done",
+      "files": [
+        "apps/cli/src/commands/__tests__/mcp-command.spec.ts",
+        "apps/cli/src/commands/mcp/index.ts",
+        "apps/cli/src/utils/mcp-machine.ts",
+        "apps/cli/src/cli.ts",
+        "apps/cli/src/commands/init.ts",
+        "apps/cli/src/commands/update/sdd.ts"
+      ],
+      "usage": {
+        "provider_model": "claude/sonnet",
+        "effort": "high",
+        "agent": "implementor-back",
+        "tokens_in": 40418,
+        "tokens_out": 7133,
+        "tokens_total": 47551,
+        "approx": true,
+        "source": "agent-usage-notification",
+        "recorded_at": "2026-12-01"
+      }
+    },
+    {
+      "id": "TASK-006",
+      "title": "Integración con HOME temporal, docs y cierre",
+      "user_stories": [
+        "US-1",
+        "US-3",
+        "US-4"
+      ],
+      "estimation_hours": 0.5,
+      "story_points": 1,
+      "depends_on": [
+        "TASK-004",
+        "TASK-005"
+      ],
+      "status": "done",
+      "files": [
+        "apps/cli/src/commands/__tests__/mcp-command.spec.ts",
+        "apps/cli/src/generators/__tests__/sdd-mcp-machine.integration.spec.ts",
+        "apps/cli/src/utils/__tests__/mcp-machine.spec.ts",
+        "apps/cli/src/generators/__tests__/sdd-mcp.integration.spec.ts",
+        "apps/cli/templates/sdd/README.md",
+        "apps/cli/templates/sdd/documentation/en/HOW-TO-USE-SDD.md",
+        "apps/cli/templates/sdd/documentation/en/README.md",
+        "apps/cli/templates/sdd/documentation/es/HOW-TO-USE-SDD.md",
+        "apps/cli/templates/sdd/documentation/es/README.md",
+        "apps/cli/vitest.config.ts",
+        "apps/documentation/src/data/content.en.ts",
+        "apps/documentation/src/data/content.ts"
+      ],
+      "usage": {
+        "provider_model": "claude/sonnet",
+        "effort": "high",
+        "agent": "implementor-back",
+        "tokens_in": 20209,
+        "tokens_out": 3566,
+        "tokens_total": 23775,
+        "approx": true,
+        "source": "agent-usage-notification",
+        "recorded_at": "2026-12-01"
+      }
+    }
+  ],
+  "batches": [
+    {
+      "id": "B-01",
+      "app": "apps/cli",
+      "tasks": [
+        "TASK-001",
+        "TASK-002",
+        "TASK-003"
+      ],
+      "depends_on": [],
+      "role": "implementor-back"
+    },
+    {
+      "id": "B-02",
+      "app": "apps/cli",
+      "tasks": [
+        "TASK-004",
+        "TASK-005"
+      ],
+      "depends_on": [
+        "B-01"
+      ],
+      "role": "implementor-back"
+    },
+    {
+      "id": "B-03",
+      "app": "apps/cli",
+      "tasks": [
+        "TASK-006"
+      ],
+      "depends_on": [
+        "B-02"
+      ],
+      "role": "implementor-back"
+    }
+  ]
+}

@@ -5,6 +5,8 @@ import { useT } from '@/lib/i18n/i18n';
 import { useNav } from '@/lib/nav/use-nav';
 import { KitCapabilitiesView } from './KitCapabilitiesView';
 import { KitHarnessView } from './KitHarnessView';
+import { KitMcpPrompt, KitMcpView } from './KitMcpView';
+import { KitParallelView } from './KitParallelView';
 import { KitToolsView } from './KitToolsView';
 import { CenterFrame, EntryBrowser, FileViewer, IndexGate, fileLabel } from './KitParts';
 import { useKitIndex } from './KitProvider';
@@ -95,7 +97,7 @@ function JournalView() {
   );
 }
 
-export function KitCenter() {
+function KitCenterView() {
   const { t } = useT();
   const view = parseKitSelection(useNav((s) => s.selection.kit));
   if (view === null) {
@@ -110,6 +112,10 @@ export function KitCenter() {
       return <KitCapabilitiesView which={view.which} />;
     case 'tools':
       return <KitToolsView />;
+    case 'parallel':
+      return <KitParallelView />;
+    case 'mcp':
+      return <KitMcpView />;
     case 'doc':
       return <DocumentView doc={view.doc} />;
     case 'schemas':
@@ -121,4 +127,15 @@ export function KitCenter() {
     case 'memory':
       return view.which === 'lessons' ? <LessonsView /> : <JournalView />;
   }
+}
+
+export function KitCenter() {
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <KitMcpPrompt />
+      <div className="min-h-0 flex-1">
+        <KitCenterView />
+      </div>
+    </div>
+  );
 }

@@ -1,0 +1,241 @@
+{
+  "$schema": "../../../../schemas/cycle-tasks.schema.json",
+  "spec": "spec-e-burgos-035-sdd-mcp",
+  "cycle": 1,
+  "module": "sdd-mcp",
+  "apps": [
+    "apps/cli"
+  ],
+  "flow": "full",
+  "user_stories_generated": true,
+  "prerequisites": {
+    "tasks_generated": true
+  },
+  "tasks": [
+    {
+      "id": "TASK-001",
+      "title": "Catálogo commands.json + schema + test de contrato",
+      "user_stories": [
+        "US-2"
+      ],
+      "estimation_hours": 1.5,
+      "story_points": 3,
+      "depends_on": [],
+      "status": "done",
+      "files": [
+        "apps/cli/src/utils/__tests__/mcp-catalog.spec.ts",
+        "apps/cli/templates/sdd/commands.json",
+        "apps/cli/templates/sdd/schemas/commands.schema.json",
+        "apps/cli/templates/sdd/scripts/lib/mcp-catalog.mjs",
+        "apps/cli/templates/sdd/catalog.json"
+      ],
+      "usage": {
+        "provider_model": "claude/sonnet",
+        "effort": "high",
+        "agent": "implementor-back",
+        "tokens_in": 52936,
+        "tokens_out": 9342,
+        "tokens_total": 62278,
+        "approx": true,
+        "source": "agent-usage-notification",
+        "recorded_at": "2026-12-01"
+      }
+    },
+    {
+      "id": "TASK-002",
+      "title": "Servidor MCP: lib/mcp-server.mjs (JSON-RPC stdio, schema, validador, argv, ejecución) y sdd-mcp.mjs",
+      "user_stories": [
+        "US-2"
+      ],
+      "estimation_hours": 2.5,
+      "story_points": 5,
+      "depends_on": [
+        "TASK-001"
+      ],
+      "status": "done",
+      "files": [
+        "apps/cli/templates/sdd/scripts/lib/mcp-exec.mjs",
+        "apps/cli/templates/sdd/scripts/lib/mcp-server.mjs",
+        "apps/cli/templates/sdd/scripts/sdd-mcp.mjs"
+      ],
+      "usage": {
+        "provider_model": "claude/sonnet",
+        "effort": "high",
+        "agent": "implementor-back",
+        "tokens_in": 88227,
+        "tokens_out": 15570,
+        "tokens_total": 103797,
+        "approx": true,
+        "source": "agent-usage-notification",
+        "recorded_at": "2026-12-01"
+      }
+    },
+    {
+      "id": "TASK-003",
+      "title": "Proyectos y contexto: sdd_projects, sdd_status, sdd_context y resources",
+      "user_stories": [
+        "US-4",
+        "US-5"
+      ],
+      "estimation_hours": 1.5,
+      "story_points": 3,
+      "depends_on": [
+        "TASK-002"
+      ],
+      "status": "done",
+      "files": [
+        "apps/cli/templates/sdd/scripts/lib/mcp-projects.mjs",
+        "apps/cli/templates/sdd/scripts/lib/mcp-resources.mjs",
+        "apps/cli/templates/sdd/scripts/lib/mcp-status.mjs",
+        "apps/cli/templates/sdd/scripts/lib/mcp-tools.mjs"
+      ],
+      "usage": {
+        "provider_model": "claude/sonnet",
+        "effort": "high",
+        "agent": "implementor-back",
+        "tokens_in": 52936,
+        "tokens_out": 9342,
+        "tokens_total": 62278,
+        "approx": true,
+        "source": "agent-usage-notification",
+        "recorded_at": "2026-12-01"
+      }
+    },
+    {
+      "id": "TASK-004",
+      "title": "Registro de proyecto: sdd-mcp-setup.mjs, interruptor sdd_mcp, setup-agents y sdd:mcp",
+      "user_stories": [
+        "US-2"
+      ],
+      "estimation_hours": 1,
+      "story_points": 2,
+      "depends_on": [
+        "TASK-002"
+      ],
+      "status": "done",
+      "files": [
+        "apps/cli/src/generators/__tests__/sdd-mcp-setup.integration.spec.ts",
+        "apps/cli/templates/sdd/scripts/lib/mcp-register.mjs",
+        "apps/cli/templates/sdd/scripts/sdd-mcp-setup.mjs",
+        "apps/cli/src/generators/__tests__/tucu-ui.integration.spec.ts",
+        "apps/cli/templates/sdd/schemas/tools.schema.json",
+        "apps/cli/templates/sdd/scripts/setup-agents.ps1",
+        "apps/cli/templates/sdd/scripts/setup-agents.sh",
+        "apps/cli/templates/sdd/templates/nx-workspace/package.json",
+        "apps/cli/templates/sdd/tools.json"
+      ],
+      "usage": {
+        "provider_model": "claude/sonnet",
+        "effort": "high",
+        "agent": "implementor-back",
+        "tokens_in": 35291,
+        "tokens_out": 6228,
+        "tokens_total": 41519,
+        "approx": true,
+        "source": "agent-usage-notification",
+        "recorded_at": "2026-12-01"
+      }
+    },
+    {
+      "id": "TASK-005",
+      "title": "Mod: ataduras desde sdd:fix y mcp__sdd__*",
+      "user_stories": [
+        "US-6"
+      ],
+      "estimation_hours": 0.5,
+      "story_points": 1,
+      "depends_on": [],
+      "status": "done",
+      "files": [
+        "apps/cli/src/generators/__tests__/sdd-mod.spec.ts",
+        "apps/cli/templates/sdd/skills/sdd-mod/hooks/.src/register.tsx",
+        "apps/cli/templates/sdd/skills/sdd-mod/hooks/.src/sdd.ts"
+      ],
+      "usage": {
+        "provider_model": "claude/sonnet",
+        "effort": "high",
+        "agent": "implementor-back",
+        "tokens_in": 17645,
+        "tokens_out": 3114,
+        "tokens_total": 20759,
+        "approx": true,
+        "source": "agent-usage-notification",
+        "recorded_at": "2026-12-01"
+      }
+    },
+    {
+      "id": "TASK-006",
+      "title": "Integración MCP real por stdio, validador, docs y cierre",
+      "user_stories": [
+        "US-2",
+        "US-4",
+        "US-5",
+        "US-6"
+      ],
+      "estimation_hours": 1,
+      "story_points": 2,
+      "depends_on": [
+        "TASK-003",
+        "TASK-004",
+        "TASK-005"
+      ],
+      "status": "done",
+      "files": [
+        "apps/cli/src/generators/__tests__/sdd-mcp.integration.spec.ts",
+        "apps/cli/templates/sdd/README.md",
+        "apps/cli/templates/sdd/documentation/en/HOW-TO-USE-SDD.md",
+        "apps/cli/templates/sdd/documentation/en/README.md",
+        "apps/cli/templates/sdd/documentation/es/HOW-TO-USE-SDD.md",
+        "apps/cli/templates/sdd/documentation/es/README.md",
+        "apps/cli/templates/sdd/scripts/validate-sdd.mjs"
+      ],
+      "usage": {
+        "provider_model": "claude/sonnet",
+        "effort": "high",
+        "agent": "implementor-back",
+        "tokens_in": 35290,
+        "tokens_out": 6228,
+        "tokens_total": 41518,
+        "approx": true,
+        "source": "agent-usage-notification",
+        "recorded_at": "2026-12-01"
+      }
+    }
+  ],
+  "batches": [
+    {
+      "id": "B-01",
+      "app": "apps/cli",
+      "tasks": [
+        "TASK-001",
+        "TASK-002"
+      ],
+      "depends_on": [],
+      "role": "implementor-back"
+    },
+    {
+      "id": "B-02",
+      "app": "apps/cli",
+      "tasks": [
+        "TASK-003",
+        "TASK-004",
+        "TASK-005"
+      ],
+      "depends_on": [
+        "B-01"
+      ],
+      "role": "implementor-back"
+    },
+    {
+      "id": "B-03",
+      "app": "apps/cli",
+      "tasks": [
+        "TASK-006"
+      ],
+      "depends_on": [
+        "B-02"
+      ],
+      "role": "implementor-back"
+    }
+  ]
+}

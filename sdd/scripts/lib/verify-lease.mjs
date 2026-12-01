@@ -11,7 +11,7 @@ import {
   writeSync,
 } from 'node:fs';
 import { homedir, hostname, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 export const LEASE_FILE_NAME = 'verify-full.lock';
 export const LEASE_POLL_MS = 2000;
@@ -25,9 +25,11 @@ export const STALE_AFTER_MS = 90000;
 export function lockDirCandidates(env = process.env) {
   const candidates = [];
   if (env.SDD_VERIFY_LOCK_DIR) candidates.push(env.SDD_VERIFY_LOCK_DIR);
-  candidates.push(join(homedir(), '.sdd-harness', 'locks'), join(tmpdir(), 'sdd-harness'));
+  candidates.push(join(harnessHome(env), 'locks'), join(tmpdir(), 'sdd-harness'));
   return candidates;
 }
+
+const harnessHome = (env) => (env.SDD_HARNESS_HOME ? resolve(env.SDD_HARNESS_HOME) : join(homedir(), '.sdd-harness'));
 
 function isWritableDir(dir) {
   try {

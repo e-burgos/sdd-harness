@@ -1,6 +1,6 @@
 # 🧠 Memoria del proyecto — lecciones destiladas
 
-> Versión 1.3 | Última destilación: 2026-11-17 (journal de spec-e-burgos-018, 019, 020, 023 y 024 cycle-01)
+> Versión 1.4 | Última destilación: 2026-12-01 (journal de spec-e-burgos-025, 026, 029, 034 y 035)
 > **Cap duro: 120 líneas.** Este archivo se lee COMPLETO al inicio de cada sesión de agente —
 > cada línea acá cuesta tokens en todas las sesiones futuras. Si al destilar se supera el cap,
 > primero podar lecciones obsoletas o absorbidas por constitutions/skills.
@@ -36,6 +36,13 @@ Reglas de este archivo (ver sección 🧠 MEMORIA GATE del dual-harness):
 - Llevar el worktree en toda referencia a una unidad SDD que cruce sesiones (marca, atadura,
   gate): nunca asumir que la raíz de la sesión es donde se trabaja.
 
+- Sumar a toda task del kit que reescribe archivos del usuario o coordina procesos una auditoría adversarial que
+  reproduzca sus hallazgos: los tests del implementador solo cubren lo que imaginó (025: 22 defectos en verde).
+- Probar en el navegador todo formulario nuevo de Studio antes de cerrar: los tests no ven campos sin nombre
+  accesible, datos que faltan en un repo nuevo ni fechas corridas.
+- Hacer que la atadura explícita (`SDD-BIND`) le gane a la heurística en todas las capas que juzgan sesiones (mod y
+  puente): si no, la sesión se bloquea a sí misma.
+
 ## Técnica (stack, herramientas, gotchas transversales)
 
 - No tratar este repo como workspace Nx: es la fuente del kit (CLI `harness`) sobre pnpm
@@ -64,6 +71,18 @@ Reglas de este archivo (ver sección 🧠 MEMORIA GATE del dual-harness):
 - Usar `overflow: clip` (no `hidden`) y `focus({ preventScroll: true })` en contenedores de
   pantalla completa con capas animadas; jsdom no hace layout, así que solo se ve en el navegador.
 
+- Verificar con una sonda real del Agent SDK (query abortada en `system/init`) qué carga el motor antes de diseñar sobre
+  sus opciones, y medir el peso de las tools que se suman: un MCP agrega sus definiciones a cada request.
+- Usar un Chrome propio (perfil persistente, puerto fijo) para agentes: `--autoConnect` pide permiso en cada conexión.
+  `claude mcp login` exige TTY: lanzarlo bajo pty.
+- Probar toda instalación a nivel usuario con un `claude` falso en el PATH: `claude mcp add --scope user` escribe el
+  `~/.claude.json` real aunque el home esté redirigido.
+- No importar el bin de un CLI desde un script de prueba (se ejecuta al cargar); si un contrato del puente falla por
+  versión de la CLI, recompilar `apps/cli` antes de diagnosticar.
+- Resolver un binario nativo de plataforma desde el paquete que lo declara, no desde el consumidor (pnpm lo oculta).
+- Formatear las fechas `YYYY-MM-DD` con `timeZone: 'UTC'`: en zonas negativas se ven el día anterior.
+- Dejar en una línea lo nuevo de una rule del kit (tope de 12.000 caracteres): el detalle va al prompt, la skill o la doc.
+
 ## Costo (qué gastó tokens/tiempo de más y cómo evitarlo)
 
 - Registrar el consumo por unidad de trabajo al cerrarla (task, documento, fix): sin
@@ -73,3 +92,5 @@ Reglas de este archivo (ver sección 🧠 MEMORIA GATE del dual-harness):
   momento: es la única medición exacta gratuita y no se recupera después.
 - Definir en el architect el contrato entre subproyectos y el uso de colas, y correr la suite
   completa del paquete en cada task de front: evita un ciclo de fix de revisión (~363K tokens).
+- Pedir `sdd_status`/`sdd_context` en vez de leer registros completos: una skill de playbooks sola suma contexto
+  (+0.5–1.2 KB por rol); el ahorro está en no leer de más.

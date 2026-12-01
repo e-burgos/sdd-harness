@@ -199,6 +199,18 @@ carpeta, recibe `SDD reserva: …` con el nombre de la dueña (desde otro worktr
 dueña ve el pedido en su próxima acción y libera con `pnpm sdd:release <archivo>`. Las reservas
 vencen a los 30 min sin edición y se liberan al cerrar la sesión.
 
+**Antes de repartir specs en paralelo**, reservá los ids de cada una:
+`pnpm sdd:reserve <spec> --ep 10 --comp 10 --migration` (rangos libres de `EP-`/`COMP-` para la app
+de la spec y un prefijo de migración; mira todos los worktrees). Para integrarlas, los merge drivers
+del kit unen los registros por id (`pnpm sdd:merge-drivers` los registra; `setup-agents` también).
+**Un arreglo sobre una spec cerrada** no necesita editar `fixes.json` a mano:
+`pnpm sdd:fix <spec> "título" --type BUGFIX --severity low` lo registra, crea su documento y ata la
+sesión; `pnpm sdd:fix close <FIX-id> --files … --tokens … --model … --effort … --agent …` lo cierra.
+**Sin armar flags por shell:** el servidor MCP `sdd` (registrado por `setup-agents`; `pnpm sdd:mcp --status`
+lo verifica) ofrece esos mismos comandos como tools tipadas (`sdd_fix_open`, `sdd_task_done`…) más
+`sdd_status` y `sdd_context`. `pnpm sdd:mcp --install` (o `harness mcp install`) lo deja disponible en toda
+la máquina, a nivel usuario.
+
 **Proyecto en GitHub.** Con `gh` instalado y autenticado, `harness github connect` crea el repo,
 sube el CI del kit y deja `origin`; `--protect` (o `harness github protect`) exige `sdd:validate`.
 En perfil `team` cada ciclo abre su rama con `pnpm sdd:branch <spec> cycle-XX` y cierra con
@@ -372,8 +384,8 @@ pisa) dice cómo se verifica cada subproyecto: `quick` y `full` son listas de co
 `full_exclusive` marca un `full` pesado.
 
 ```bash
-pnpm sdd:verify <app> quick [--files a,b] [--unit TASK-NNN]   # por task; {files} en el comando = --files
-pnpm sdd:verify <app> full  [--unit B-NN] [--reuse]           # fin de bloque o de ciclo
+pnpm sdd:verify <app> quick [--files a,b] [--unit TASK-NNN] [--maxWorkers N]   # por task; {files} en el comando = --files
+pnpm sdd:verify <app> full  [--unit B-NN] [--reuse] [--maxWorkers N]   # fin de bloque o de ciclo
 pnpm sdd:verify --init                                        # siembra las entradas que faltan
 ```
 
@@ -385,6 +397,20 @@ con `full_exclusive: true` toma un **lease de máquina** (un solo build pesado a
 tus repos y sesiones): si está ocupado espera hasta `--wait` (600 s) y sale con **código 75**.
 Códigos: `0` ok · `1` falló un comando · `2` uso inválido · `3` el subproyecto no tiene entrada
 (corré `--init`) · `75` lease no obtenido.
+
+**Tope de workers.** `--maxWorkers N` (o `--max-workers`) acota el paralelismo de cada comando. Precedencia:
+el flag, después `sdd/global.json → verify.max_workers` y, si falta, la mitad de los núcleos. Se aplica con
+el marcador `{max_workers}` en los comandos de `verify.json`; a `vitest`/`jest` directos se les agrega
+`--maxWorkers=N`, a `nx run-many|affected` `--parallel=N`, y cualquier otro comando queda intacto y sale
+listado en un solo aviso. Los procesos hijos reciben `SDD_MAX_WORKERS` y `NX_PARALLEL`; el tope usado se
+imprime y queda guardado como `max_workers` en el resultado.
+
+**Formato canónico de los registros.** `pnpm sdd:format` reescribe los registros del kit
+(`global`, `api`, `components`, `schema`, `fixes`, `tasks`, `catalog`, `reservations`, `specs/index.json` y los
+`cycle.json`/`tasks.json` de cada ciclo) con `JSON.stringify(doc, null, 2)` más salto final y LF: el
+contenido nunca cambia, solo el layout. `--check` solo informa los archivos fuera de formato y sale con
+código 1 si hay alguno (no escribe nada); `--json` da salida estructurada. `sdd:validate` avisa si algún
+registro está fuera de formato. En repos con prettier, `sdd/**/*.json` va al `.prettierignore`.
 
 **Prompt al agente `sdd-implementor-front` (solo si hay bloques FE, después del backend):**
 

@@ -232,7 +232,7 @@ describe('tools state and documents in the snapshot', () => {
     const { snapshot } = await loadWorkspaceSnapshot(root);
     const raw = await readFile(path.join(root, 'sdd/tools.json'));
     expect(snapshot.tools).toEqual({
-      status: 'ok', rtkEnabled: false, modEnabled: false, gate: 'block', modLinked: false, revision: computeToolsRevision(raw),
+      status: 'ok', rtkEnabled: false, modEnabled: false, gate: 'block', sddMcpEnabled: true, modLinked: false, revision: computeToolsRevision(raw),
     });
   });
 
@@ -380,6 +380,16 @@ describe('kit execution data', () => {
     expect(snapshot.cycles[0]?.verifyResults).toHaveLength(1);
     expect(snapshot.verifyConfig).toEqual([{ app: 'apps/api', levels: ['quick', 'full'] }]);
     expect(WorkspaceSnapshot.safeParse(snapshot).success).toBe(true);
+  });
+
+  it('reads verify.max_workers from global.json and falls back to null when absent or invalid', async () => {
+    const globalPath = path.join(root, 'sdd/global.json');
+    const global = JSON.parse(await readFile(globalPath, 'utf8'));
+    expect((await loadWorkspaceSnapshot(root)).snapshot.verifyMaxWorkers).toBeNull();
+    await writeFile(globalPath, JSON.stringify({ ...global, verify: { max_workers: 3 } }));
+    expect((await loadWorkspaceSnapshot(root)).snapshot.verifyMaxWorkers).toBe(3);
+    await writeFile(globalPath, JSON.stringify({ ...global, verify: { max_workers: 0 } }));
+    expect((await loadWorkspaceSnapshot(root)).snapshot.verifyMaxWorkers).toBeNull();
   });
 
   it('reports a verify result change in the cycle and a config change in the kit area', async () => {

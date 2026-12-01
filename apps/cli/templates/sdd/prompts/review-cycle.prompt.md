@@ -3,7 +3,8 @@
 > **Regla cero (bloque `regla-cero` de los arneses):** antes de actuar escribí `Regla cero → tier · modelo · esfuerzo`
 > y mantené el contexto mínimo.
 
-> Para uso en cualquier monorepo que implemente SDD
+> Para uso en cualquier monorepo que implemente SDD. Recetas de cada comando (MCP `sdd` o `pnpm sdd:*`):
+> skill `sdd-kit` → `playbooks/cerrar-ciclo-o-fix.md` y `roles/reviewer.md`.
 
 ## Cómo usarlo
 
@@ -18,7 +19,7 @@ Invocar el agente sdd-reviewer con el output completo del ciclo:
 - Código del Implementador Frontend
 
 Si el reviewer aprueba — realizar EN ESTE ORDEN:
-0. ⛔ VALIDATION GATE (pre-review): correr pnpm sdd:validate
+0. ⛔ VALIDATION GATE (pre-review): correr pnpm sdd:validate --closing
    → si falla, los registros del ciclo están mal estructurados: devolver al implementador
 1. Actualizar sdd/global.json:
    - Mover [módulo] de in_progress_modules a completed_modules (apps[], cycles_completed, completed_at)
@@ -51,7 +52,7 @@ Si el reviewer aprueba — realizar EN ESTE ORDEN:
 4a. Verificación de código: por cada app del ciclo, pnpm sdd:verify <app> full --reuse
    (resultados en cycle-[XX]/artifacts/verify/*.json; código 3 = sin entrada en sdd/verify.json:
    verificar con los comandos del subproyecto)
-4b. ⛔ VALIDATION GATE (post-cierre): pnpm sdd:validate DEBE quedar en verde
+4b. ⛔ VALIDATION GATE (post-cierre): pnpm sdd:validate --closing DEBE quedar en verde
    → registrar el resultado en reviewer_report.tests["sdd:validate"]
    → el mismo check corre en CI (sdd-validate.yml): un cierre en rojo rompe el PR
 5. ⛔ CONTEXTO GATE — OBLIGATORIO — no cerrar el ciclo sin completar:

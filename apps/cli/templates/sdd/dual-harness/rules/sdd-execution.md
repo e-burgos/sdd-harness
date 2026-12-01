@@ -90,8 +90,8 @@ pnpm sdd:task <spec-id|slug> cycle-XX TASK-NNN done \
 ## `pnpm sdd:verify` — dos niveles
 
 ```bash
-pnpm sdd:verify <app> quick [--files a,b] [--unit TASK-NNN]
-pnpm sdd:verify <app> full  [--unit B-NN] [--reuse] [--wait <segundos>]
+pnpm sdd:verify <app> quick [--files a,b] [--unit TASK-NNN] [--maxWorkers N]
+pnpm sdd:verify <app> full  [--unit B-NN] [--reuse] [--wait <segundos>] [--maxWorkers N]
 pnpm sdd:verify --init
 ```
 
@@ -103,7 +103,8 @@ pnpm sdd:verify --init
   log completo. `--verbose` transmite todo; `--json` imprime solo el resultado.
 - Con un ciclo resoluble persiste `artifacts/verify/<kind>-<name>/<unidad>-<nivel>.json` (incluye
   `commit` y `dirty`). `--reuse` salta el `full` si hay un resultado `ok` del mismo subproyecto,
-  con los mismos comandos, sin cambios fuera de `sdd/` desde ese commit.
+  con los mismos comandos declarados, sin cambios fuera de `sdd/` desde ese commit.
+- **Workers acotados:** el tope efectivo es `--maxWorkers N` › env `SDD_MAX_WORKERS` › `sdd/global.json` `verify.max_workers` › la mitad de los CPUs. Se inyecta en `vitest`/`jest` (`--maxWorkers=N`) y en `nx run-many|affected` (`--parallel=N`), nunca con subshell, pipe o el runner entre comillas; en otros comandos escribí `{max_workers}`.
 - Un `full` marcado `full_exclusive` toma un lease global: si está ocupado espera hasta `--wait`
   (default 600 s) y sale con código 75; no lo evites corriendo el build a mano.
 - Códigos: `0` ok o reused · `1` falló un comando · `2` uso inválido · `3` el subproyecto no tiene

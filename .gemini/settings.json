@@ -18,6 +18,19 @@
           }
         ]
       }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "name": "SDD rule zero",
+            "command": "node sdd/scripts/rule-zero-hook.mjs gemini",
+            "timeout": 10000
+          }
+        ]
+      }
     ]
   },
   "mcpServers": {
@@ -33,6 +46,12 @@
       "args": [
         "-y",
         "@e-burgos/video-maker-mcp@0.1.0"
+      ]
+    },
+    "sdd": {
+      "command": "node",
+      "args": [
+        "sdd/scripts/sdd-mcp.mjs"
       ]
     }
   }

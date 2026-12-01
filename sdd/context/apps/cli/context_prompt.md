@@ -1,6 +1,6 @@
 # Context prompt — apps/cli
 
-> Última actualización: consolida los fragmentos de fix-e-burgos-023-001, spec-e-burgos-024, spec-e-burgos-025 (cycle-01 y 02) y fix-e-burgos-015 | Fecha: 2026-11-20
+> Última actualización: consolida spec-e-burgos-033, FIX-e-burgos-020/021/022 y spec-e-burgos-035 cycle-01 (antes: fix-e-burgos-023-001, 024, 025, fix-e-burgos-015) | Fecha: 2026-12-01
 
 > Entry point para agentes y desarrolladores trabajando en `@e-burgos/sdd-harness`.
 > Leer este documento antes de modificar cualquier comando, generador o plantilla de la CLI.
@@ -28,6 +28,9 @@ La CLI `harness` es la herramienta central del repositorio. Permite inicializar 
   - Generación de Nx / Standalone: `generators/workspace.generator.ts`, `generators/standalone.generator.ts`; matriz de Nx 22/23/24 en `generators/versions.ts` y `generators/nx-inferred.ts` (Nx ≥ 24 sin executors: plugins inferidos); migración de Nx del lado del usuario: skill y script `sdd:nx-migrate` del kit
   - Generación de aplicaciones y blueprints: `generators/app.generator.ts`, `utils/blueprint.ts`
 - **Plantilla canónica del kit:** `templates/sdd/` (¡se publica verbatim a npm!).
+
+- **Specs en paralelo (kit):** merge drivers de registros (`scripts/sdd-merge.mjs` + `lib/registry-merge.mjs`, patrones en `templates/sdd/.gitattributes`, `harness configure merge-drivers`), reservas de ids (`sdd-reserve.mjs` + `lib/reservations.mjs`, `reservations.json` es dato), `sdd-fix.mjs` (alta y `close`), formato canónico (`lib/registry-format.mjs`, `sdd-format.mjs`, `ensurePrettierIgnore` en `src/generators/prettier-ignore.generator.ts`), avisos de `validate-sdd.mjs` con `--closing` y `sdd-verify.mjs --maxWorkers` (`global.json → verify.max_workers`).
+- **MCP `sdd` (kit):** catálogo único `templates/sdd/commands.json` (+ schema) y servidor `scripts/sdd-mcp.mjs` (stdio, `lib/mcp-*.mjs`) con una tool por comando más `sdd_projects`, `sdd_status`, `sdd_context` y resources; `sdd-mcp-setup.mjs` registra el proyecto en los arneses (interruptor `tools.json → sdd_mcp`). Todo comando nuevo del kit entra al catálogo: el test de contrato cruza catálogo, `--help` y `package.json`.
 
 ## Flujo de trabajo y validación
 

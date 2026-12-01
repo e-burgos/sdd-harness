@@ -5,6 +5,8 @@ description: Conserje del kit SDD - puerta de entrada para status del harness, a
 
 # Skill: sdd-steward
 
+> **Operación** (status, salud, MCP, reservas, drivers, formato): skill `sdd-kit` → `roles/steward.md`.
+
 ## Cuándo invocarla
 
 - El pedido es sobre el **kit en sí**: "¿en qué estado está el SDD?", "actualizá
@@ -29,30 +31,35 @@ description: Conserje del kit SDD - puerta de entrada para status del harness, a
 
 ## Mapa de lectura (qué archivo responde qué pregunta)
 
-| Pregunta                              | Fuente (leer SOLO esto)                                          |
-| ------------------------------------- | ---------------------------------------------------------------- |
-| ¿Qué versión del kit hay instalada?   | `sdd/kit.json` → `kit_version`                                   |
-| ¿Hay versión nueva?                   | `npm view @e-burgos/sdd-harness version`                         |
-| ¿Qué módulos hay y en qué estado?     | `sdd/global.json` → `*_modules`                                  |
-| ¿En qué perfil trabaja el repo?       | `sdd/global.json` → `profile` (ausente = `team`)                 |
-| ¿Se puede abrir/implementar un ciclo? | `pnpm sdd:gate <spec-id> [cycle-XX]` — nunca contestarlo a mano  |
-| ¿Qué specs/ciclos están en vuelo?     | `sdd/specs/index.json` + `cycle.json` de los ciclos in-progress  |
-| ¿Qué fixes hay pendientes?            | `sdd/fixes.json` → `status` != validated/absorbed                |
-| ¿Qué aprendimos hasta acá?            | `sdd/memory/lessons.md` (¿journal ≥5? → avisar destilación)      |
-| ¿Cuánto se gastó y en qué proveedor?  | `cycle.json → metrics.usage` + `tasks.json → usage` + fixes `usage` + `sdd/pricing.json` |
-| ¿rtk está activo / instalado?         | `node sdd/scripts/setup-rtk.mjs --status` (JSON: switch + binario) |
-| ¿Cuánto ahorró rtk?                   | `rtk gain --project` — o el visor: Costos → pestaña **RTK**      |
-| ¿tucu-ui (skill + MCP) está activo?   | `node sdd/scripts/sdd-tucu.mjs --status` (JSON: estado por arnés, sin red) |
+| Pregunta | Fuente (leer SOLO esto) |
+| --- | --- |
+| ¿Qué versión del kit hay instalada? | `sdd/kit.json` → `kit_version` |
+| ¿Hay versión nueva? | `npm view @e-burgos/sdd-harness version` |
+| ¿Qué módulos hay y en qué estado? | `sdd/global.json` → `*_modules` |
+| ¿En qué perfil trabaja el repo? | `sdd/global.json` → `profile` (ausente = `team`) |
+| ¿Se puede abrir/implementar un ciclo? | `pnpm sdd:gate <spec-id> [cycle-XX]` — nunca contestarlo a mano |
+| ¿Qué specs/ciclos están en vuelo? | `sdd/specs/index.json` + `cycle.json` de los ciclos in-progress |
+| ¿Qué fixes hay pendientes? | `sdd/fixes.json` → `status` != validated/absorbed |
+| ¿Qué aprendimos hasta acá? | `sdd/memory/lessons.md` (¿journal ≥5? → avisar destilación) |
+| ¿Cuánto se gastó y en qué proveedor? | `cycle.json → metrics.usage` + `tasks.json → usage` + fixes `usage` + `sdd/pricing.json` |
+| ¿rtk está activo / instalado? | `node sdd/scripts/setup-rtk.mjs --status` (JSON: switch + binario) |
+| ¿Cuánto ahorró rtk? | `rtk gain --project` — o el visor: Costos → pestaña **RTK** |
+| ¿tucu-ui (skill + MCP) está activo? | `node sdd/scripts/sdd-tucu.mjs --status` (JSON: estado por arnés, sin red) |
 | ¿video-maker (plugin + MCP) está activo? | `node sdd/scripts/sdd-video.mjs --status` (JSON: estado por arnés, sin red) |
-| ¿Qué contiene el kit (índice)?        | `sdd/catalog.json` — jamás listar directorios a mano             |
-| ¿Cómo funciona X de la metodología?   | `sdd/documentation/{es,en}/` (README = referencia, HOW-TO = guía)|
-| ¿Los registros están sanos?           | `pnpm sdd:validate`                                              |
-| ¿Cómo se verifica un subproyecto?     | `sdd/verify.json`; `pnpm sdd:verify --init` siembra las entradas que faltan |
-| ¿Cómo se cierra una task?             | `pnpm sdd:task <spec> cycle-XX TASK-NNN start\|done …` (lo corre el orquestador) |
+| ¿Qué contiene el kit (índice)? | `sdd/catalog.json` — jamás listar directorios a mano |
+| ¿Cómo funciona X de la metodología? | `sdd/documentation/{es,en}/` (README = referencia, HOW-TO = guía) |
+| ¿Los registros están sanos? | `pnpm sdd:validate`; formato: `pnpm sdd:format --check` |
+| ¿Qué hay en vuelo? (corto) | `sdd_status` (MCP `sdd`) — sin MCP, `sdd/specs/index.json` + los `cycle.json` in-progress |
+| ¿El MCP `sdd` está instalado y responde? | `pnpm sdd:mcp --status` (`--machine`, `--json`); `--repair` repara; `--install`/`--uninstall` solo a pedido |
+| ¿Qué ids y archivos están reservados? | `pnpm sdd:reserve list` y `pnpm sdd:release --list` (`sdd_reserve_list`, `sdd_release`) |
+| ¿Los merge drivers están registrados? | `node sdd/scripts/sdd-merge.mjs status` (`sdd_merge_drivers_status`); instalar: `pnpm sdd:merge-drivers` |
+| ¿Cómo se verifica un subproyecto? | `sdd/verify.json`; `pnpm sdd:verify --init` siembra las entradas que faltan |
+| ¿Cómo se cierra una task? | `pnpm sdd:task <spec> cycle-XX TASK-NNN start\|done …` (lo corre el orquestador) |
 
 ## Playbook 1 — Status del harness/SDD
 
-Reporte compacto, en este orden, leyendo solo las fuentes del mapa:
+Reporte compacto, en este orden, leyendo solo las fuentes del mapa. Recetas de cada lectura: skill
+`sdd-kit` → `playbooks/status-y-salud.md` y `roles/steward.md`.
 
 1. **Kit**: versión instalada vs npm latest → "al día" o "update disponible".
 2. **Perfil**: `team` o `solo` (de `global.json → profile`) y qué flow abre por defecto.
@@ -64,16 +71,21 @@ Reporte compacto, en este orden, leyendo solo las fuentes del mapa:
 8. **Arneses**: existencia de los symlinks raíz (`AGENTS.md`, `CLAUDE.md`,
    `GEMINI.md`), de `.github/copilot-instructions.md` y de `.claude/ .github/ .agents/
    .agent/ .gemini/` — si falta alguno, ofrecer `pnpm setup:agents`.
-8. **rtk**: estado del interruptor (`sdd/tools.json`) y del binario vía
+9. **rtk**: estado del interruptor (`sdd/tools.json`) y del binario vía
    `node sdd/scripts/setup-rtk.mjs --status`; si falta el binario, ofrecer
    `pnpm sdd:rtk`.
-9. **Mod de Claude Code**: `pnpm sdd:mod -- --status` → prendido/apagado, modo del
+10. **Mod de Claude Code**: `pnpm sdd:mod -- --status` → prendido/apagado, modo del
    gate y si `.claude/skills/sdd-mod` existe (si no, ofrecer `pnpm setup:agents`). Con varios
    ciclos abiertos, listar también las ataduras de sesión (qué sesión trabaja en qué unidad):
    `pnpm sdd:use <spec> <cycle-XX>` / `<FIX-id>` ata una sesión.
-10. **tucu-ui**: `node sdd/scripts/sdd-tucu.mjs --status` → `off`, `complete` o
+11. **tucu-ui**: `node sdd/scripts/sdd-tucu.mjs --status` → `off`, `complete` o
     `incomplete` (si es `incomplete`, ofrecer el `repair` que trae el JSON). Solo informar:
     prenderlo o apagarlo es decisión del dev.
+12. **MCP `sdd`**: `pnpm sdd:mcp --status` → interruptor, registro por archivo, instalación en la
+    máquina y si el servidor responde; si no, ofrecer `--repair` (o `--install`: decide el dev).
+13. **Reservas, drivers y formato**: reservas de ids vivas (`sdd_reserve_list`), merge drivers
+    registrados en el clon y registros fuera de formato; informar y ofrecer `sdd:reserve prune`,
+    `sdd:merge-drivers` o `sdd:format` (a pedido).
 
 Nada de análisis no pedido: el status es un tablero, no un ensayo.
 
@@ -143,10 +155,10 @@ rtk comprime la salida de los comandos de shell que leen los agentes y viene
 El perfil decide la **forma** del SPEC GATE, nunca su fondo (fuente:
 `sdd/dual-harness/rules/sdd-gates.md` § Flow):
 
-| Perfil | Flow por defecto | Qué cambia                                                                                   |
-| ------ | ---------------- | -------------------------------------------------------------------------------------------- |
-| `team` | `full`           | Un rol por documento (brief/functional/planner/architect), implementores, reviewer; FIX GATE con cuestionario |
-| `solo` | `lite`           | Un solo actor con `plan.md` + `tasks.json`; FIX GATE sin cuestionario y template mínimo       |
+| Perfil | Flow por defecto | Qué cambia |
+| --- | --- | --- |
+| `team` | `full` | Un rol por documento (brief/functional/planner/architect), implementores, reviewer; FIX GATE con cuestionario |
+| `solo` | `lite` | Un solo actor con `plan.md` + `tasks.json`; FIX GATE sin cuestionario y template mínimo |
 
 Invariantes en los dos: spec registrada, `cycle.json` in-progress antes del código, `tasks.json`,
 `usage` por task, CONTEXTO/MEMORIA GATE y `sdd:validate` al cerrar.
@@ -229,13 +241,13 @@ decisión es del dev. No usa red ni API keys; necesita Node >= 22 y el studio co
 
 ## Ruteo (pedidos que NO son del steward)
 
-| Pedido                                  | Destino                                        |
-| --------------------------------------- | ---------------------------------------------- |
-| Feature nueva / retomar una spec        | `sdd-orchestrator` — verificar antes que la spec exista en `specs/index.json` y el módulo en `global.json`; si falta, el orquestador la crea con su flujo |
-| Idea u objetivo en lenguaje natural     | `sdd-hermes` (Playbook 3)                      |
+| Pedido | Destino |
+| --- | --- |
+| Feature nueva / retomar una spec | `sdd-orchestrator` — verificar antes que la spec exista en `specs/index.json` y el módulo en `global.json`; si falta, el orquestador la crea con su flujo |
+| Idea u objetivo en lenguaje natural | `sdd-hermes` (Playbook 3) |
 | `[HOTFIX]` `[BUGFIX]` `[FIX]` `[IMPROVEMENT]` | FIX GATE — `sdd/prompts/hotfix-bypass-gate.prompt.md` |
-| Escribir/editar código                  | Ciclo SDD completo — **sin excepción**         |
-| Review de un ciclo                      | `sdd-reviewer` vía `review-cycle.prompt.md`    |
+| Escribir/editar código | Ciclo SDD completo — **sin excepción** |
+| Review de un ciclo | `sdd-reviewer` vía `review-cycle.prompt.md` |
 
 Al delegar, entregar un brief mínimo (qué pidió el usuario + qué verificaste) —
 no re-narrar el kit: el agente destino tiene sus propias skills.

@@ -29,6 +29,7 @@ import {
   splitAbsorbed,
 } from './project-md.js';
 import { ensureHarnessPackageJson } from './sdd.generator.js';
+import { ensurePrettierIgnore } from './prettier-ignore.generator.js';
 import {
   collectMigrationNotices,
   type MigrationNotice,
@@ -217,6 +218,7 @@ export async function updateSDD(
   const pkgJson = await fs.readJSON(resolve(root, 'package.json')).catch(() => null);
   const projectName = pkgJson?.name?.replace(/^@[^/]+\//, '') ?? 'project';
   await ensureHarnessPackageJson(root, projectName);
+  await ensurePrettierIgnore(root);
 
   if (await fs.pathExists(resolve(root, 'nx.json'))) {
     await fs.writeFile(resolve(root, '.nxignore'), 'sdd/templates\n', 'utf-8');

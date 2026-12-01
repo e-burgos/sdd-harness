@@ -47,6 +47,8 @@ spec compleja. En un ciclo `flow: lite` el único actor trabaja en **alto** para
   en silencio con el tier equivocado.
 - **Gemini CLI:** modelo por sesión/flag acorde al tier; fan-out de lectores en subagentes
   económicos, síntesis en Pro; `/stats` da el consumo real del main loop.
+  Tiers → alias estables del CLI (`--model`/`/model`): Flash-Lite `flash-lite` · Flash `flash` ·
+  Pro `pro` · `auto` deja elegir al CLI; nunca ids fechados (los vigentes: https://ai.google.dev/gemini-api/docs/models).
 
 # Telemetría de uso (dashboard de Costos) — CONTRATO CANÓNICO, OBLIGATORIO
 

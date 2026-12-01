@@ -16,16 +16,14 @@ Protocolo completo: `sdd/dual-harness/rules/sdd-execution.md`.
 
 1. Leer la task actual en `sdd/specs/{spec-id}/cycles/cycle-[XX]/tasks.json` y su detalle en `planner.md`; el contrato está en `architect.md`
 2. Implementar exactamente lo del contrato (código + tests; cada task deja el build en verde)
-3. `pnpm sdd:verify <app> quick --files <archivos tocados> --unit TASK-NNN` (código 3 = el subproyecto
-   no tiene entrada en `sdd/verify.json`: verificá con sus comandos de lint/test y decilo)
+3. Verificar la task (receta de comandos: skill `sdd-kit` → `roles/implementor-back.md`; código 3 = el
+   subproyecto no tiene entrada en `sdd/verify.json`: verificá con sus comandos de lint/test y decilo)
 4. Commit y responder **UNA línea**: task, sha, resultado del verify
-5. Última task del bloque: además `pnpm sdd:verify <app> full --unit B-NN`
+5. Última task del bloque: verificar además el bloque entero
 6. Si la task falla 2 veces → avisar al orquestador con el detalle, no improvisar fuera del contrato
 
-El orquestador cierra cada task con `pnpm sdd:task` (estado, `files`, `usage`): **no edites
-`tasks.json` a mano**. Sin continuación de subagentes (Copilot, Gemini), la sesión cierra cada task
-con `pnpm sdd:task <spec> cycle-XX TASK-NNN done --commit <sha> --tokens <n> --model … --effort …
---agent implementor-back --approx`.
+**No edites `tasks.json` a mano**: la task la cierra el orquestador (o la sesión, sin continuación de
+subagentes: Copilot, Gemini) con el cierre de task del kit.
 
 ## Archivos que modificás por task
 

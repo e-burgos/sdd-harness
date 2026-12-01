@@ -20,6 +20,7 @@ import {
 } from "../config/app-options.js";
 import { IDEA_FILENAME } from "../generators/idea.generator.js";
 import { parseNxMajor, type NxMajor } from "../generators/versions.js";
+import { offerMcpInstall } from "../utils/mcp-machine.js";
 import { parseProfile } from "../generators/sdd.generator.js";
 import type { SddProfile } from "../generators/sdd.generator.js";
 import {
@@ -124,6 +125,11 @@ function harnessFilesNextTo(configPath: string | undefined, cwd: string): string
 const STANDALONE_APP_TYPE_OPTIONS = APP_TYPE_OPTIONS.filter(
   (option) => !isWorkspaceOnlyAppType(option.value),
 );
+
+async function offerMcp(projectName: string, flags: TargetFlags): Promise<void> {
+  const { targetDir } = resolveInitTarget(process.cwd(), projectName, flags);
+  await offerMcpInstall({ cwd: targetDir, interactive: Boolean(flags.interactive) });
+}
 
 /** Closing pointer shown by every init path: real generated repos to compare against. */
 function outroReady(message: string): void {
@@ -564,6 +570,7 @@ async function runStandaloneFlow(
 
   tucuUi.report();
   videoMaker.report();
+  await offerMcp(projectName, flags);
   outroReady("Done! Your standalone repo is ready.");
 }
 
@@ -754,5 +761,6 @@ async function runNxFlow(
 
   tucuUi.report();
   videoMaker.report();
+  await offerMcp(projectName, flags);
   outroReady("Done! Your workspace is ready.");
 }

@@ -1,0 +1,44 @@
+# sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-01/brief.yaml
+# Generado por: sdd-orchestrator (solo, flow full por contrato consumido por todos los arneses y Studio)
+# Al: iniciar el ciclo
+
+cycle: 1
+module: sdd-mcp
+phase: catalog-and-server
+flow: full
+date: 2026-12-01
+estimated_weeks: 1
+app_context: sdd/context/apps/cli/context_prompt.md
+
+objective: |
+  Catálogo único de comandos del kit (sdd/commands.json) y servidor MCP `sdd` (stdio, sin dependencias) que expone
+  cada comando del catálogo como tool tipada y ejecuta los scripts del repo resuelto, más sdd_projects, sdd_status,
+  sdd_context y resources de lectura. Registro de proyecto en los arneses (.mcp.json, .vscode/mcp.json,
+  .gemini/settings.json) desde setup-agents, y ataduras del mod desde sdd:fix y desde las tools MCP.
+
+scope:
+  - US-2 operación tipada (tools por comando del catálogo, validación antes de ejecutar)
+  - US-4 varios proyectos (sdd_projects + argumento project; el registro de máquina llega en cycle-02)
+  - US-5 contexto mínimo (sdd_context sobre sdd-pack y sdd_status corto)
+  - US-6 ataduras coherentes (mod desde sdd:fix y desde mcp__sdd__*)
+  - D-03 parte proyecto (registro en los arneses del repo)
+
+out_of_scope:
+  - Instalación de máquina, registro a nivel usuario, pnpm sdd:mcp y chequeo en la regla cero (cycle-02)
+  - Skill sdd-kit, agentes y línea de la regla cero (cycle-03)
+  - Studio (cycle-04)
+
+dependencies_required:
+  - spec-e-burgos-034-studio-parallel-kit (completed)
+
+decisions_from_dev:
+  - "2026-12-01: el kit tiene que ser operable y entendido desde cualquier agente; MCP local siempre disponible, chequeado e instalado por el kit"
+  - "2026-12-01: registro a nivel usuario preguntado una vez por máquina; tools que escriben para todos los agentes"
+  - "2026-12-01: todo va en un solo PR (#97) que se mergea junto"
+
+agents:
+  functional: solo (orquestador)
+  planner: solo (orquestador)
+  architect: solo (orquestador, opus/high)
+  implementor: sdd-implementor-back (sonnet/high), un agente continuado por bloque
+  reviewer: orquestador (opus/high) con verificación real en un workspace de examples/

@@ -10,6 +10,8 @@ import {
   detectRefs,
   legacyTargetOf,
   linkTargetExists,
+  lastLineBindTarget,
+  parseBindLine,
   parseBindMarker,
   removeRef,
   resolveThreadUnit,
@@ -285,6 +287,14 @@ describe('parseBindMarker and bindRef', () => {
     expect(parseBindMarker('ok\nSDD-BIND spec=spec-a cycle=cycle-02 worktree=%2Ftmp\nSDD-BIND fix=FIX-014 worktree=%2Ftmp\n')).toEqual(fixRef('FIX-014'));
     expect(parseBindMarker('SDD-BIND spec=spec-a cycle=cycle-02 worktree=x')).toEqual(cycleRef('spec-a', 'cycle-02'));
     expect(parseBindMarker('nothing here')).toBeNull();
+  });
+
+  it('parses a single marker line with its decoded worktree, and only the last line of a text', () => {
+    expect(parseBindLine('SDD-BIND fix=FIX-014 worktree=%2Frepo%20a')).toEqual({ ref: fixRef('FIX-014'), worktree: '/repo a' });
+    expect(parseBindLine('SDD-BIND spec=spec-a')).toEqual({ ref: { kind: 'spec', specId: 'spec-a' }, worktree: null });
+    expect(parseBindLine('see SDD-BIND fix=FIX-014')).toBeNull();
+    expect(lastLineBindTarget('{"ok":true}\nSDD-BIND fix=FIX-014\n\n')).toEqual({ ref: fixRef('FIX-014'), worktree: null });
+    expect(lastLineBindTarget('# context\nSDD-BIND fix=FIX-014\nmore')).toBeNull();
   });
 
   it('moves a bound unit to the end as a manual entry', () => {

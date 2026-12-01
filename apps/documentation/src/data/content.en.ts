@@ -372,6 +372,26 @@ export const COMMANDS: Command[] = [
     ],
   },
   {
+    name: 'configure merge-drivers',
+    usage: 'harness configure merge-drivers',
+    summary: 'Registers in .git/config the merge drivers that merge the SDD registries by id.',
+    points: [
+      'Parallel specs without false conflicts: additions from both sides, one-sided changes and changelogs united in global/api/components/schema/fixes/reservations and specs/index.json; the constitution.md table row by row.',
+      'A conflict is left only when the same field changed differently on both sides. tasks.json and catalog.json are regenerated after the merge.',
+      'Same as pnpm sdd:merge-drivers; setup-agents registers them too. With pnpm sdd:reserve each spec takes its EP-/COMP- ids and migration prefix, and pnpm sdd:fix opens a fix on a closed spec in one step.',
+    ],
+  },
+  {
+    name: 'mcp',
+    usage: 'harness mcp install | status | uninstall',
+    summary: 'Installs the sdd MCP server on the machine and registers it at user level in the agents present.',
+    points: [
+      'install copies the server to ~/.sdd-harness/mcp/server/ and registers sdd in Claude Code (claude mcp add --scope user), Gemini CLI/Antigravity, VS Code and Codex CLI — only in those on the machine. Idempotent; works from any folder.',
+      'status shows the decision, the installed version, the registration per agent and whether the server answers initialize; uninstall undoes the machine-level part.',
+      'init and update sdd ask once per machine (only with a TTY and without -y); with the decision accepted, setup-agents repairs on its own and records each project in ~/.sdd-harness/projects.json. Same as pnpm sdd:mcp --install|--status|--uninstall.',
+    ],
+  },
+  {
     name: 'info',
     usage: 'harness info',
     summary: 'Workspace X-ray: apps, services, SDD state.',
@@ -850,6 +870,11 @@ export const UI = {
       {
         title: 'New project limitations',
         body: 'A failed or cancelled generation cannot be resumed: start again on an empty target. Python apps need uv and Python, and Spring Boot apps a JDK, installed on your machine; the bridge does not install toolchains. pnpm install writes to the global pnpm store and runs third-party postinstall scripts, as it does from the terminal. Release order: CLI, then the web app, then the bridge.',
+        command: null as string | null,
+      },
+      {
+        title: 'Kit › MCP sdd',
+        body: 'The Kit › MCP sdd view shows the state of the kit MCP server: whether it is registered in this project (Claude Code, VS Code and Gemini) with a switch to turn it on or off, whether the server answers with its version and tool count, and this machine\'s install (decision, version, known projects and registration per user-level agent). From there you register, repair or install on the machine; with no connection to the bridge it shows the last values read and disables the actions. Studio\'s agents use this same MCP.',
         command: null as string | null,
       },
       {

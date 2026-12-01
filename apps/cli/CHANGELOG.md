@@ -5,6 +5,97 @@ All notable changes to `@e-burgos/sdd-harness` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.25.0] - 2026-12-01
+
+### Added
+- **MCP `sdd`: el kit operable desde cualquier agente** (spec-e-burgos-035).
+  - **Catálogo y servidor:** el catálogo único `sdd/commands.json` describe cada comando del kit y
+    `sdd/scripts/sdd-mcp.mjs`, un servidor stdio sin dependencias, lo expone como tool tipada (`sdd_<comando>`)
+    ejecutando los scripts del repo. Suma `sdd_projects`, `sdd_status`, `sdd_context` y resources `sdd://`.
+  - **Instalación y chequeo:** `pnpm sdd:mcp` / `harness mcp` lo registran en el proyecto y, con permiso
+    (se pregunta una vez por máquina), lo instalan en `~/.sdd-harness` y lo registran a nivel usuario en
+    Claude Code, Gemini, VS Code y Codex. `setup-agents` lo repara solo, la regla cero informa su estado al
+    arrancar la sesión y `sdd:validate` avisa si falta.
+  - **Skill `sdd-kit`:** playbooks por situación y por rol, cada paso con la tool MCP y su `pnpm`. Los
+    agentes, skills de rol y prompts apuntan a su playbook y la regla cero anuncia el kit y el MCP.
+  - **Studio:** usa el mismo MCP para sus agentes y muestra y repara su estado.
+- **Specs en paralelo sin fricción** (spec-e-burgos-033).
+  - **Merge drivers de git para los registros:**
+    - `global`, `api`, `components`, `schema`, `fixes`, `reservations` y `specs/index.json` se unen por id
+      en 3 vías: altas de los dos lados, cambios de un solo lado y `changelog` unidos.
+    - La tabla de `context/constitution.md` se une fila por fila.
+    - `tasks.json` y `catalog.json` se regeneran.
+    - Solo queda conflicto si el mismo campo cambió distinto en los dos lados.
+    - Los drivers se registran con `setup-agents`, `pnpm sdd:merge-drivers` o `harness configure merge-drivers`.
+  - **`pnpm sdd:reserve`:** reserva rangos de `EP-`/`COMP-` por app (con huecos, 3 o 4 dígitos, todos los
+    worktrees) y un prefijo de migración en `sdd/reservations.json`. `sdd:validate` avisa, o falla con
+    `"policy": "error"`, si una spec usa ids fuera de su reserva.
+  - **`pnpm sdd:fix` / `sdd:fix close`:** el fix completo en `fixes.json`, su documento y la atadura de la
+    sesión en un paso, y el cierre con `usage`.
+- **Studio** abre y cierra fixes, reserva ids, registra merge drivers, formatea registros y acota los workers
+  de verify (spec-e-burgos-034).
+- **Formato canónico de los registros** (FIX-e-burgos-021): `pnpm sdd:format [--check]`, con aviso de
+  `sdd:validate`. En repos con prettier, `sdd/**/*.json` va al `.prettierignore`.
+- **`sdd:verify --maxWorkers N`** (FIX-e-burgos-022): tope en `global.json → verify.max_workers` o, si falta,
+  la mitad de los núcleos. Se aplica con el marcador `{max_workers}`, a `vitest`/`jest` directos y como
+  `--parallel` a nx.
+
+### Changed
+- `sdd:validate` deja de repetir avisos que no piden acción (FIX-e-burgos-020):
+  - el de ciclo `lite` con tablas o endpoints calla si `plan.md` los justifica;
+  - el de bloque con más de 4 tasks / 12 SP no sale en ciclos cerrados;
+  - el del journal es una línea `ℹ` que vuelve a ser aviso con `--closing`.
+
+### Fixed
+- El mod de Claude Code ata la sesión después de `pnpm sdd:fix` y de las tools `mcp__sdd__*`.
+- Studio mostraba las fechas sin hora un día antes en zonas horarias negativas.
+- Hallazgos de la revisión adversarial previa al release (FIX-e-burgos-023):
+  - **Registros:** `sdd:fix` y `sdd:reserve` ya no reemplazan por uno vacío un registro que no se puede
+    parsear (salen con exit 2 sin escribir) y toman un lock en el directorio común de git, así que
+    varias aperturas o reservas a la vez dan ids y rangos distintos, también entre worktrees.
+  - **Reservas:** una segunda reserva amplía el rango; los ids propios ya no figuran fuera de rango;
+    el prefijo de migración se calcula por app y reconoce Flyway; los ids citados en `consumes`
+    cuentan como usados; funciona con el kit en una subcarpeta del repo.
+  - **`sdd:fix`:** el autor sale de `--author`, `github.user` o `user.name`, nunca de la spec; acepta
+    `--flag=valor` sin reinterpretar valores; la secuencia admite 4 dígitos; conserva la indentación y
+    el fin de línea del archivo.
+  - **Merge drivers:** `constitution.md` cae al merge de texto en vez de perder filas; los arrays sin
+    identidad dan conflicto en vez de duplicar o revivir entradas; `reservations` se identifica por
+    `spec`+`app`; la ruta del driver va entre comillas y, sin `node`, se usa `git merge-file`;
+    `sdd:merge-drivers status` distingue `ok`, `outdated`, `script missing` y `missing`.
+  - **`sdd:verify`:** `--runInBand`, `-i` y `-w` cuentan como acotado; los comandos con subshell, pipe
+    o comillas sin cerrar no se tocan; `--init` siembra `--maxWorkers={max_workers}` cuando el script
+    `test` corre vitest o jest; se lee `SDD_MAX_WORKERS`; no se pisa un `NX_PARALLEL` menor del dev; el
+    reuso compara los comandos declarados.
+  - **`sdd:format`** saltea, con exit 1, los archivos que perderían datos al reescribirse.
+  - **`sdd:validate`:** el aviso de ciclo `lite` exige que `plan.md` nombre todas las tablas y
+    endpoints; avisa cuando un config de MCP no se pudo leer.
+  - **MCP `sdd`:** `project` solo resuelve a proyectos conocidos o a un worktree suyo; sin proyecto
+    por defecto se listan las tools de los catálogos conocidos; los timeouts y
+    `notifications/cancelled` detienen el árbol de procesos; el JSON va solo en `structuredContent`;
+    `tools/list` pesa un 11% menos.
+  - **Instalación de máquina:** instalaciones y reparaciones concurrentes dejan una copia completa;
+    el TOML de Codex no se duplica ni se borran tablas ajenas; `claude` corre con el home redirigido;
+    una prerelease sube a la versión final.
+  - **Atadura de sesión:** el mod de Claude Code y Studio solo atan desde las tools que atan, y
+    rechazan marcas de otro repositorio.
+  - **Studio:** las escrituras del kit se serializan por repo; los formularios pasan cada valor como
+    un solo argumento; el prefijo no anuncia el MCP si está deshabilitado.
+
+### Gemini CLI y Antigravity
+- El MCP `sdd` se registra también para Antigravity: `.agents/mcp_config.json` en el proyecto y
+  `~/.gemini/config/mcp_config.json` a nivel máquina.
+- Gemini CLI recibe un hook `SessionStart` con el estado del MCP `sdd`.
+- La regla de presupuesto de modelos mapea los tiers a los alias `flash-lite`, `flash`, `pro` y `auto`
+  de Gemini CLI, sin ids fechados.
+
+## [0.24.1] - 2026-12-01
+
+### Fixed
+- Los schemas aceptan ids `COMP-` y `EP-` de 3 o 4 dígitos (`^COMP-\d{3,4}$`, `^EP-\d{3,4}$`) en
+  `api`, `components` y `cycle`: pasar de 999 a 1000 ya no rompe `sdd:validate`. Los ids de 3 dígitos
+  siguen siendo válidos.
+
 ## [0.24.0] - 2026-11-20
 
 ### Added

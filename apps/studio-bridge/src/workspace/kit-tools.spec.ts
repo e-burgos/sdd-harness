@@ -53,12 +53,14 @@ describe('applyToolsChange', () => {
 
 describe('effectiveToolsValues', () => {
   it('uses the script defaults', () => {
-    expect(effectiveToolsValues({})).toEqual({ rtkEnabled: true, modEnabled: false, gate: 'block' });
+    expect(effectiveToolsValues({})).toEqual({ rtkEnabled: true, modEnabled: false, gate: 'block', sddMcpEnabled: true });
     expect(effectiveToolsValues({ rtk: { enabled: false }, claude_mod: { enabled: true, gate: 'warn' } })).toEqual({
       rtkEnabled: false,
       modEnabled: true,
       gate: 'warn',
+      sddMcpEnabled: true,
     });
+    expect(effectiveToolsValues({ sdd_mcp: { enabled: false } }).sddMcpEnabled).toBe(false);
     expect(effectiveToolsValues({ claude_mod: { gate: 'weird' } }).gate).toBe('block');
   });
 });

@@ -97,6 +97,10 @@
       "file": "SKILL.md"
     },
     {
+      "dir": "sdd-kit",
+      "file": "SKILL.md"
+    },
+    {
       "dir": "sdd-orchestrator",
       "file": "SKILL.md"
     },
@@ -146,6 +150,9 @@
       "file": "api.schema.json"
     },
     {
+      "file": "commands.schema.json"
+    },
+    {
       "file": "components.schema.json"
     },
     {
@@ -173,6 +180,9 @@
       "file": "pricing.schema.json"
     },
     {
+      "file": "reservations.schema.json"
+    },
+    {
       "file": "session-binding.schema.json"
     },
     {
@@ -193,13 +203,7 @@
   ],
   "memory": [
     {
-      "file": "2026-11-20-spec-e-burgos-029-studio-claude-connect-cycle-01.md"
-    },
-    {
-      "file": "2026-11-20-spec-e-burgos-026-cycle-01.md"
-    },
-    {
-      "file": "2026-11-17-spec-e-burgos-025-cycle-01.md"
+      "file": "2026-12-01-fix-e-burgos-023.md"
     }
   ]
 }

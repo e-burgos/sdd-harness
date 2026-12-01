@@ -1,0 +1,5 @@
+{
+  "$schema": "./schemas/reservations.schema.json",
+  "policy": "warn",
+  "reservations": []
+}

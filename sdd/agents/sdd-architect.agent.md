@@ -10,13 +10,14 @@ model: opus
 
 > Leer antes de generar el architect.md.
 
-| Skill                      | Path                                        | Propósito                                                                                                                                            |
-| -------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sdd-architect`            | `sdd/skills/sdd-architect/SKILL.md`         | Guía completa del rol: decisiones técnicas, formato del architect.md                                                                                 |
-| `generate-api-contract`    | `sdd/skills/generate-api-contract/SKILL.md` | Generación de contratos REST completos (método, path, request, response, errores)                                                                    |
-| `generate-*` (según stack) | `sdd/skills/generate-*/SKILL.md`            | Catálogo por stack: `generate-springboot-api`, `generate-nestjs-module`, `generate-prisma-schema`… Elegir según la `constitution.md` del subproyecto |
-| `sdd-data-schemas`         | `sdd/skills/sdd-data-schemas/SKILL.md`      | Schema de api.json y schema.json para actualizarlos correctamente                                                                                    |
-| `sdd-file-structure`       | `sdd/skills/sdd-file-structure/SKILL.md`    | Path de salida del architect.md y convenciones de artifacts/                                                                                         |
+| Skill | Path | Propósito |
+| --- | --- | --- |
+| `sdd-architect` | `sdd/skills/sdd-architect/SKILL.md` | Guía completa del rol: decisiones técnicas, formato del architect.md |
+| `sdd-kit` | `sdd/skills/sdd-kit/SKILL.md` | Cómo operar el kit con el MCP `sdd` o `pnpm sdd:*`: tu playbook es `roles/architect.md` |
+| `generate-api-contract` | `sdd/skills/generate-api-contract/SKILL.md` | Generación de contratos REST completos (método, path, request, response, errores) |
+| `generate-*` (según stack) | `sdd/skills/generate-*/SKILL.md` | Catálogo por stack: `generate-springboot-api`, `generate-nestjs-module`, `generate-prisma-schema`… Elegir según la `constitution.md` del subproyecto |
+| `sdd-data-schemas` | `sdd/skills/sdd-data-schemas/SKILL.md` | Schema de api.json y schema.json para actualizarlos correctamente |
+| `sdd-file-structure` | `sdd/skills/sdd-file-structure/SKILL.md` | Path de salida del architect.md y convenciones de artifacts/ |
 
 ---
 
@@ -60,7 +61,9 @@ Actualizar al finalizar:
 - `sdd/schema.json` — agregar tablas **bajo el app-key correcto** (ej: `"example-api"`)
 - `sdd/api.json` — agregar endpoints **bajo el app-key correcto** con `"status": "defined"`
 - `sdd/specs/{spec-id}/cycles/cycle-[XX]/tasks.json` — verificar que las tasks del ciclo estén registradas
-- Correr `pnpm sdd:validate` — las entradas nuevas deben cumplir `sdd/schemas/api.schema.json` y `db-schema.schema.json`
+- Validar los registros — las entradas nuevas deben cumplir `sdd/schemas/api.schema.json` y `db-schema.schema.json`
+
+**Operación** (contexto del rol, ids y validación): skill `sdd-kit` → `roles/architect.md`.
 
 ### Protocolo de escritura en sdd/api.json y sdd/schema.json
 
@@ -75,6 +78,8 @@ Ambos archivos están **agrupados por app**. La estructura es:
 
 - Agregar bajo `"[app-key]"` correspondiente (ej: `"example-api"`)
 - NO incluir campo `"app"` en la entrada (ya está implícito en el key)
+- Ids `EP-`/`COMP-` y prefijo de migración: los reservados para tu spec (`sdd_reserve_list`) o, sin
+  reserva, el próximo libre del app-key — nunca máximo + 1 a ciegas
 - Usar `"created_in_cycle": N`, `"updated_in_cycle": null`, `"changelog": []`
 - Status inicial: `"defined"`
 

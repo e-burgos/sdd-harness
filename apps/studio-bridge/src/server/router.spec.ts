@@ -13,6 +13,9 @@ import { createAttachmentStore } from '../sessions/attachment-store';
 import { SessionManager } from '../sessions/session-manager';
 import { PackStatsError } from '../workspace/pack-runner';
 import { GateCheckError } from '../workspace/gate-runner';
+import type { ParallelRunner } from '../workspace/parallel-runner';
+import type { McpRunner } from '../workspace/mcp-runner';
+import { ScriptError } from '../workspace/script-runner';
 import { ThreadStore } from '../sessions/store';
 import { copyFixture, waitFor } from '../test-utils/fixture';
 import { loadWorkspaceSnapshot } from '../workspace/snapshot';
@@ -39,7 +42,7 @@ afterEach(async () => {
 async function handlers(
   broadcast: (e: ServerEvent) => void = () => {},
   refresh: () => Promise<unknown> = async () => null,
-  extra: { claudeInventory?: ClaudeInventoryService; rtkGain?: (root: string) => Promise<RtkGain>; packStats?: (root: string, spec: string, cycle: string) => Promise<KitPackStats>; gateCheck?: (root: string, spec: string, cycle: string | undefined) => Promise<KitGateResult>; now?: () => Date; integrations?: KitIntegrations; chromeStatus?: ChromeStatusService; claudeMcp?: ClaudeMcpService; openSettings?: OpenStudioChromeDeps } = {},
+  extra: { claudeInventory?: ClaudeInventoryService; rtkGain?: (root: string) => Promise<RtkGain>; packStats?: (root: string, spec: string, cycle: string) => Promise<KitPackStats>; gateCheck?: (root: string, spec: string, cycle: string | undefined) => Promise<KitGateResult>; parallel?: ParallelRunner; mcp?: McpRunner; now?: () => Date; integrations?: KitIntegrations; chromeStatus?: ChromeStatusService; claudeMcp?: ClaudeMcpService; openSettings?: OpenStudioChromeDeps } = {},
   runner: CommandRunner = new CommandRunner(root, broadcast, () => 'run-1'),
 ) {
   const snapshot = (await loadWorkspaceSnapshot(root)).snapshot;
@@ -666,7 +669,160 @@ describe('kit.verify.run', () => {
     await waitFor(() => runner.activeRuns() === 0);
   });
 
+  it('passes --maxWorkers before the optional unit args', async () => {
+    await writeVerifyKit(echoArgs);
+    const events: ServerEvent[] = [];
+    const h = await handlers((e) => events.push(e));
+    await h.handle(verify({ maxWorkers: 2, unit: 'TASK-001' }));
+    await waitFor(() => events.find((e) => e.kind === 'command.exit'));
+    expect(events).toContainEqual({ kind: 'command.output', runId: 'run-1', stream: 'stdout', chunk: 'libs/x quick --maxWorkers 2 --unit TASK-001' });
+  });
+
   it('announces kit-execution in the welcome features', async () => {
     expect((await handlers()).welcome().features).toContain('kit-execution');
+  });
+});
+
+describe('kit parallel commands', () => {
+  const fix = { ok: true, fix: 'FIX-t-001-001', document: 'sdd/fixes/x.md' };
+  const reservations = { policy: 'warn' as const, reservations: [] };
+  const drivers = { drivers: { json: true, constitution: true, generated: true }, attributes: true, repository: true };
+  const fakeParallel = (calls: string[], failure?: Error): ParallelRunner => {
+    const answer = <T,>(name: string, value: T) => async () => {
+      calls.push(name);
+      if (failure) throw failure;
+      return value;
+    };
+    return {
+      openFix: answer('openFix', fix),
+      closeFix: answer('closeFix', fix),
+      listReservations: answer('listReservations', reservations),
+      reserve: answer('reserve', reservations),
+      release: answer('release', reservations),
+      pruneReservations: answer('pruneReservations', reservations),
+      mergeDriversStatus: answer('mergeDriversStatus', drivers),
+      installMergeDrivers: answer('installMergeDrivers', drivers),
+      format: answer('format', { files: ['global.json'] }),
+    };
+  };
+  const spec = 'spec-t-001-demo';
+  const closing = { cmd: 'kit.fix.close', fix: 'FIX-t-001-001', files: ['a.ts'], tokens: 10, model: 'sonnet', effort: 'low', agent: 'reviewer' };
+
+  it('delegates every command to the runner and refreshes the watcher after writes only', async () => {
+    const calls: string[] = [];
+    let refreshed = 0;
+    const h = await handlers(undefined, async () => { refreshed++; }, { parallel: fakeParallel(calls) });
+    const reads = [{ cmd: 'kit.reservations.list' }, { cmd: 'kit.mergeDrivers.status' }, { cmd: 'kit.format.check' }];
+    for (const read of reads) await h.handle(cmd(read));
+    expect(refreshed).toBe(0);
+    const writes = [
+      { cmd: 'kit.fix.open', spec, title: 'T', type: 'FIX', severity: 'low' },
+      closing,
+      { cmd: 'kit.reservations.reserve', spec, ep: 2 },
+      { cmd: 'kit.reservations.release', spec },
+      { cmd: 'kit.reservations.prune' },
+      { cmd: 'kit.mergeDrivers.install' },
+      { cmd: 'kit.format.apply' },
+    ];
+    for (const write of writes) await h.handle(cmd(write));
+    expect(refreshed).toBe(writes.length);
+    expect(calls).toEqual(['listReservations', 'mergeDriversStatus', 'format', 'openFix', 'closeFix', 'reserve', 'release', 'pruneReservations', 'installMergeDrivers', 'format']);
+  });
+
+  it('returns the runner results unchanged', async () => {
+    const h = await handlers(undefined, undefined, { parallel: fakeParallel([]) });
+    expect(await h.handle(cmd({ cmd: 'kit.fix.open', spec: null, title: 'T', type: 'FIX', severity: 'low' }))).toEqual(fix);
+    expect(await h.handle(cmd({ cmd: 'kit.format.check' }))).toEqual({ files: ['global.json'] });
+  });
+
+  it('maps a script bad-request to a session error and still refreshes after a failed write', async () => {
+    let refreshed = 0;
+    const h = await handlers(undefined, async () => { refreshed++; }, { parallel: fakeParallel([], new ScriptError('bad-request', 'unknown spec')) });
+    await expect(h.handle(cmd({ cmd: 'kit.reservations.reserve', spec, ep: 1 }))).rejects.toMatchObject({ code: 'bad-request', message: 'unknown spec' });
+    expect(refreshed).toBe(1);
+    await expect(h.handle(cmd({ cmd: 'kit.reservations.list' }))).rejects.toMatchObject({ code: 'bad-request' });
+  });
+
+  it('lets an internal script failure surface as is', async () => {
+    const h = await handlers(undefined, undefined, { parallel: fakeParallel([], new ScriptError('internal', 'sdd-fix failed (-1)')) });
+    await expect(h.handle(cmd({ cmd: 'kit.fix.open', spec: null, title: 'T', type: 'FIX', severity: 'low' }))).rejects.toMatchObject({ message: 'sdd-fix failed (-1)' });
+  });
+
+  it('never overlaps two kit writes on the same repository; reads stay concurrent', async () => {
+    const log: string[] = [];
+    let running = 0;
+    let peak = 0;
+    const slow = <T,>(name: string, value: T) => async () => {
+      running++;
+      peak = Math.max(peak, running);
+      log.push(`start ${name}`);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      log.push(`end ${name}`);
+      running--;
+      return value;
+    };
+    const parallel = { ...fakeParallel([]), openFix: slow('openFix', fix), reserve: slow('reserve', reservations), listReservations: slow('list', reservations) };
+    const h = await handlers(undefined, undefined, { parallel });
+    await Promise.all([
+      h.handle(cmd({ cmd: 'kit.fix.open', spec: null, title: 'A', type: 'FIX', severity: 'low' })),
+      h.handle(cmd({ cmd: 'kit.fix.open', spec: null, title: 'B', type: 'FIX', severity: 'low' })),
+      h.handle(cmd({ cmd: 'kit.reservations.reserve', spec, ep: 1 })),
+    ]);
+    expect(peak).toBe(1);
+    expect(log).toEqual(['start openFix', 'end openFix', 'start openFix', 'end openFix', 'start reserve', 'end reserve']);
+    peak = 0;
+    await Promise.all([h.handle(cmd({ cmd: 'kit.reservations.list' })), h.handle(cmd({ cmd: 'kit.reservations.list' }))]);
+    expect(peak).toBe(2);
+  });
+
+  it('announces kit-parallel in the welcome features', async () => {
+    expect((await handlers()).welcome().features).toContain('kit-parallel');
+  });
+});
+
+describe('kit mcp commands', () => {
+  const status = {
+    enabled: true,
+    project: [{ file: '.mcp.json', state: 'registered' }],
+    server: { ok: true, version: '0.25.1', tools: 23 },
+    machine: { decision: null, installed: false, responds: null },
+    user: [{ harness: 'claude', state: 'missing' }],
+    projects: 0,
+  };
+  const fakeMcp = (calls: string[], failure?: Error): McpRunner => {
+    const answer = (name: string) => async () => {
+      calls.push(name);
+      if (failure) throw failure;
+      return status;
+    };
+    return {
+      status: answer('status'),
+      enable: async (enabled) => (calls.push(`enable:${enabled}`), status),
+      registerProject: answer('project'),
+      repair: answer('repair'),
+      install: answer('install'),
+      decline: answer('decline'),
+    };
+  };
+
+  it('routes every kit.mcp command to the runner and answers with the status', async () => {
+    const calls: string[] = [];
+    const refreshes: string[] = [];
+    const h = await handlers(undefined, async () => void refreshes.push('r'), { mcp: fakeMcp(calls) });
+    for (const name of ['status', 'project', 'repair', 'install', 'decline']) {
+      expect(await h.handle(cmd({ cmd: `kit.mcp.${name}` }))).toEqual(status);
+    }
+    expect(await h.handle(cmd({ cmd: 'kit.mcp.enable', enabled: false }))).toEqual(status);
+    expect(calls).toEqual(['status', 'project', 'repair', 'install', 'decline', 'enable:false']);
+    expect(refreshes).toHaveLength(5);
+  });
+
+  it('turns a rejected script into bad-request', async () => {
+    const h = await handlers(undefined, undefined, { mcp: fakeMcp([], new ScriptError('bad-request', 'nope')) });
+    await expect(h.handle(cmd({ cmd: 'kit.mcp.install' }))).rejects.toMatchObject({ code: 'bad-request', message: 'nope' });
+  });
+
+  it('announces kit-mcp in the welcome features', async () => {
+    expect((await handlers()).welcome().features).toContain('kit-mcp');
   });
 });

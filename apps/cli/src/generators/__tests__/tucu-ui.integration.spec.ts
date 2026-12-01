@@ -130,6 +130,8 @@ describe.skipIf(process.platform === 'win32')('sdd:tucu (integration, POSIX)', (
     stubLog = resolve(aux, 'calls.log');
     fs.writeFileSync(stubPath, STUB);
     await fs.copy(KIT_DIR, resolve(ws, 'sdd'));
+    const tools = await fs.readJSON(resolve(ws, 'sdd/tools.json'));
+    await fs.writeJSON(resolve(ws, 'sdd/tools.json'), { ...tools, sdd_mcp: { enabled: false } }, { spaces: 2 });
   });
 
   afterEach(() => {

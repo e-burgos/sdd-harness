@@ -46,6 +46,7 @@ export interface ToolRunContext {
   toolUseId: string;
   author: Author;
   output?: string;
+  marker?: string;
 }
 
 export type ToolOutcome = 'ok' | 'failed' | 'interrupted';

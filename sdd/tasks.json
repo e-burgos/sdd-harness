@@ -591,6 +591,82 @@
           "tasks_done": 4
         }
       }
+    },
+    "spec-e-burgos-033-parallel-merge-reservations": {
+      "cycles": {
+        "cycle-01": {
+          "file": "sdd/specs/spec-e-burgos-033-parallel-merge-reservations/cycles/cycle-01/tasks.json",
+          "module": "parallel-merge-reservations",
+          "apps": [
+            "apps/cli"
+          ],
+          "status": "completed",
+          "tasks_total": 4,
+          "tasks_done": 4
+        }
+      }
+    },
+    "spec-e-burgos-034-studio-parallel-kit": {
+      "cycles": {
+        "cycle-01": {
+          "file": "sdd/specs/spec-e-burgos-034-studio-parallel-kit/cycles/cycle-01/tasks.json",
+          "module": "studio-parallel-kit",
+          "apps": [
+            "libs/studio-protocol",
+            "apps/studio-bridge",
+            "apps/studio"
+          ],
+          "status": "completed",
+          "tasks_total": 4,
+          "tasks_done": 4
+        }
+      }
+    },
+    "spec-e-burgos-035-sdd-mcp": {
+      "cycles": {
+        "cycle-01": {
+          "file": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-01/tasks.json",
+          "module": "sdd-mcp",
+          "apps": [
+            "apps/cli"
+          ],
+          "status": "completed",
+          "tasks_total": 6,
+          "tasks_done": 6
+        },
+        "cycle-02": {
+          "file": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-02/tasks.json",
+          "module": "sdd-mcp",
+          "apps": [
+            "apps/cli"
+          ],
+          "status": "completed",
+          "tasks_total": 6,
+          "tasks_done": 6
+        },
+        "cycle-03": {
+          "file": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-03/tasks.json",
+          "module": "sdd-mcp",
+          "apps": [
+            "apps/cli"
+          ],
+          "status": "completed",
+          "tasks_total": 5,
+          "tasks_done": 5
+        },
+        "cycle-04": {
+          "file": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-04/tasks.json",
+          "module": "sdd-mcp",
+          "apps": [
+            "libs/studio-protocol",
+            "apps/studio-bridge",
+            "apps/studio"
+          ],
+          "status": "completed",
+          "tasks_total": 4,
+          "tasks_done": 4
+        }
+      }
     }
   }
 }

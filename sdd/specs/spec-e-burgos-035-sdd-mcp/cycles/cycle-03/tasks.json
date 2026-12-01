@@ -1,0 +1,226 @@
+{
+  "$schema": "../../../../schemas/cycle-tasks.schema.json",
+  "spec": "spec-e-burgos-035-sdd-mcp",
+  "cycle": 3,
+  "module": "sdd-mcp",
+  "apps": [
+    "apps/cli"
+  ],
+  "flow": "full",
+  "user_stories_generated": true,
+  "prerequisites": {
+    "tasks_generated": true
+  },
+  "tasks": [
+    {
+      "id": "TASK-001",
+      "title": "Medición de contexto antes",
+      "user_stories": [
+        "US-5"
+      ],
+      "estimation_hours": 0.5,
+      "story_points": 1,
+      "depends_on": [],
+      "status": "done",
+      "files": [],
+      "usage": {
+        "provider_model": "claude/sonnet",
+        "effort": "high",
+        "agent": "implementor-back",
+        "tokens_in": 25724,
+        "tokens_out": 4539,
+        "tokens_total": 30263,
+        "approx": true,
+        "source": "agent-usage-notification",
+        "recorded_at": "2026-12-01"
+      }
+    },
+    {
+      "id": "TASK-002",
+      "title": "Skill sdd-kit: SKILL.md, playbooks de situación y por rol",
+      "user_stories": [
+        "US-1",
+        "US-5"
+      ],
+      "estimation_hours": 1.5,
+      "story_points": 3,
+      "depends_on": [],
+      "status": "done",
+      "files": [
+        "apps/cli/templates/sdd/skills/sdd-kit/SKILL.md",
+        "apps/cli/templates/sdd/skills/sdd-kit/playbooks/abrir-ciclo.md",
+        "apps/cli/templates/sdd/skills/sdd-kit/playbooks/arrancar-sesion.md",
+        "apps/cli/templates/sdd/skills/sdd-kit/playbooks/cerrar-ciclo-o-fix.md",
+        "apps/cli/templates/sdd/skills/sdd-kit/playbooks/cerrar-task.md",
+        "apps/cli/templates/sdd/skills/sdd-kit/playbooks/fix-sobre-spec-cerrada.md",
+        "apps/cli/templates/sdd/skills/sdd-kit/playbooks/integrar-ramas.md",
+        "apps/cli/templates/sdd/skills/sdd-kit/playbooks/specs-en-paralelo.md",
+        "apps/cli/templates/sdd/skills/sdd-kit/playbooks/status-y-salud.md",
+        "apps/cli/templates/sdd/skills/sdd-kit/roles/architect.md",
+        "apps/cli/templates/sdd/skills/sdd-kit/roles/functional.md",
+        "apps/cli/templates/sdd/skills/sdd-kit/roles/implementor-back.md",
+        "apps/cli/templates/sdd/skills/sdd-kit/roles/implementor-front.md",
+        "apps/cli/templates/sdd/skills/sdd-kit/roles/orchestrator.md",
+        "apps/cli/templates/sdd/skills/sdd-kit/roles/planner.md",
+        "apps/cli/templates/sdd/skills/sdd-kit/roles/reviewer.md",
+        "apps/cli/templates/sdd/skills/sdd-kit/roles/steward.md",
+        "apps/cli/templates/sdd/catalog.json"
+      ],
+      "usage": {
+        "provider_model": "claude/sonnet",
+        "effort": "high",
+        "agent": "implementor-back",
+        "tokens_in": 77171,
+        "tokens_out": 13618,
+        "tokens_total": 90789,
+        "approx": true,
+        "source": "agent-usage-notification",
+        "recorded_at": "2026-12-01"
+      }
+    },
+    {
+      "id": "TASK-003",
+      "title": "Agentes, skills de rol, prompts y steward apuntan a su playbook",
+      "user_stories": [
+        "US-5"
+      ],
+      "estimation_hours": 1.5,
+      "story_points": 3,
+      "depends_on": [
+        "TASK-002"
+      ],
+      "status": "done",
+      "files": [
+        "apps/cli/src/generators/__tests__/sdd-merge.integration.spec.ts",
+        "apps/cli/templates/sdd/agents/sdd-architect.agent.md",
+        "apps/cli/templates/sdd/agents/sdd-functional.agent.md",
+        "apps/cli/templates/sdd/agents/sdd-implementor-back.agent.md",
+        "apps/cli/templates/sdd/agents/sdd-implementor-front.agent.md",
+        "apps/cli/templates/sdd/agents/sdd-orchestrator.agent.md",
+        "apps/cli/templates/sdd/agents/sdd-planner.agent.md",
+        "apps/cli/templates/sdd/agents/sdd-reviewer.agent.md",
+        "apps/cli/templates/sdd/agents/sdd-steward.agent.md",
+        "apps/cli/templates/sdd/prompts/check-spec-before-implement.prompt.md",
+        "apps/cli/templates/sdd/prompts/hotfix-bypass-gate.prompt.md",
+        "apps/cli/templates/sdd/prompts/review-cycle.prompt.md",
+        "apps/cli/templates/sdd/prompts/start-sdd-cycle.prompt.md",
+        "apps/cli/templates/sdd/scripts/sdd-merge.mjs",
+        "apps/cli/templates/sdd/skills/sdd-architect/SKILL.md",
+        "apps/cli/templates/sdd/skills/sdd-data-schemas/SKILL.md",
+        "apps/cli/templates/sdd/skills/sdd-functional/SKILL.md",
+        "apps/cli/templates/sdd/skills/sdd-orchestrator/SKILL.md",
+        "apps/cli/templates/sdd/skills/sdd-planner/SKILL.md",
+        "apps/cli/templates/sdd/skills/sdd-reviewer/SKILL.md",
+        "apps/cli/templates/sdd/skills/sdd-steward/SKILL.md",
+        "apps/cli/templates/sdd/templates/nx-workspace/package.json"
+      ],
+      "usage": {
+        "provider_model": "claude/sonnet",
+        "effort": "high",
+        "agent": "implementor-back",
+        "tokens_in": 77171,
+        "tokens_out": 13618,
+        "tokens_total": 90789,
+        "approx": true,
+        "source": "agent-usage-notification",
+        "recorded_at": "2026-12-01"
+      }
+    },
+    {
+      "id": "TASK-004",
+      "title": "Línea del MCP y la skill en la regla cero de los núcleos",
+      "user_stories": [
+        "US-1"
+      ],
+      "estimation_hours": 0.5,
+      "story_points": 1,
+      "depends_on": [
+        "TASK-002"
+      ],
+      "status": "done",
+      "files": [
+        "apps/cli/templates/sdd/dual-harness/AGENTS.md",
+        "apps/cli/templates/sdd/dual-harness/CLAUDE.md",
+        "apps/cli/templates/sdd/dual-harness/GEMINI.md",
+        "apps/cli/templates/sdd/dual-harness/copilot-instructions.md"
+      ],
+      "usage": {
+        "provider_model": "claude/sonnet",
+        "effort": "high",
+        "agent": "implementor-back",
+        "tokens_in": 25724,
+        "tokens_out": 4539,
+        "tokens_total": 30263,
+        "approx": true,
+        "source": "agent-usage-notification",
+        "recorded_at": "2026-12-01"
+      }
+    },
+    {
+      "id": "TASK-005",
+      "title": "Test de consistencia, exposición en setup-agents y medición después",
+      "user_stories": [
+        "US-1",
+        "US-5"
+      ],
+      "estimation_hours": 1,
+      "story_points": 2,
+      "depends_on": [
+        "TASK-003",
+        "TASK-004"
+      ],
+      "status": "done",
+      "files": [
+        "apps/cli/src/utils/__tests__/sdd-kit.spec.ts",
+        "apps/cli/src/generators/__tests__/sdd-merge.integration.spec.ts",
+        "apps/cli/src/generators/__tests__/sdd.generator.integration.spec.ts"
+      ],
+      "usage": {
+        "provider_model": "claude/sonnet",
+        "effort": "high",
+        "agent": "implementor-back",
+        "tokens_in": 51447,
+        "tokens_out": 9079,
+        "tokens_total": 60526,
+        "approx": true,
+        "source": "agent-usage-notification",
+        "recorded_at": "2026-12-01"
+      }
+    }
+  ],
+  "batches": [
+    {
+      "id": "B-01",
+      "app": "apps/cli",
+      "tasks": [
+        "TASK-001",
+        "TASK-002"
+      ],
+      "depends_on": [],
+      "role": "implementor-back"
+    },
+    {
+      "id": "B-02",
+      "app": "apps/cli",
+      "tasks": [
+        "TASK-003",
+        "TASK-004"
+      ],
+      "depends_on": [
+        "B-01"
+      ],
+      "role": "implementor-back"
+    },
+    {
+      "id": "B-03",
+      "app": "apps/cli",
+      "tasks": [
+        "TASK-005"
+      ],
+      "depends_on": [
+        "B-02"
+      ],
+      "role": "implementor-back"
+    }
+  ]
+}

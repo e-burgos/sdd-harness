@@ -1,0 +1,29 @@
+# sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-04/brief.yaml
+# Generado por: sdd-orchestrator (solo, flow full)
+
+cycle: 4
+module: sdd-mcp
+phase: studio-on-mcp
+flow: full
+date: 2026-12-01
+estimated_weeks: 1
+app_context: sdd/context/apps/studio-bridge/context_prompt.md
+
+objective: |
+  Studio usa el mismo MCP `sdd` y la misma skill que cualquier arnés: los agentes del puente reciben el servidor `sdd`
+  y el anuncio del kit en su prefijo estable, el hilo se ata desde las tools `mcp__sdd__*`, los permisos distinguen
+  tools que leen de las que escriben, Kit muestra y repara el estado del MCP (con la pregunta única de la máquina) y los
+  comandos `kit.*` de Studio se verifican contra el catálogo.
+
+scope:
+  - US-7 Studio sobre el mismo MCP
+  - US-1 descubrimiento en los agentes de Studio
+  - US-3 estado e instalación desde Studio
+
+out_of_scope:
+  - Exponer el MCP por red a otras máquinas (fase 2)
+  - Reescribir los handlers kit.* de 034 para que generen argv desde el catálogo (se verifican por contrato)
+
+decisions_from_dev:
+  - "2026-12-01: hasta el Studio podría utilizar este MCP, cargando el entendimiento del kit con la regla cero"
+  - "2026-12-01: registro de máquina preguntado una vez; tools que escriben para todos los agentes"

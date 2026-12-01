@@ -1162,6 +1162,19 @@ const WORKING: UsageTab = {
       ],
     },
     {
+      kind: 'table',
+      title: 'Operating the kit without building flags (0.25.0)',
+      head: ['You want to…', 'Run (or ask for the MCP tool)'],
+      rows: [
+        ['Open a full fix, with its document and the session binding', 'pnpm sdd:fix — and pnpm sdd:fix close to close it with usage (tools sdd_fix_open / sdd_fix_close)'],
+        ['Reserve EP-/COMP- ids and a migration prefix before working in parallel', 'pnpm sdd:reserve — sdd:validate warns, or fails with "policy": "error", if a spec uses ids outside its reservation'],
+        ['Let two branches touch the same registries without conflict', 'Git merge drivers by id: registered by setup-agents, pnpm sdd:merge-drivers or harness configure merge-drivers'],
+        ['Leave the JSON registries in canonical format', 'pnpm sdd:format (or --check to only report and exit 1 if any file is out of format)'],
+        ['Cap the parallelism of verification', 'pnpm sdd:verify <app> quick|full --maxWorkers N — with no flag, global.json → verify.max_workers wins and, if missing, half of the CPUs; the {max_workers} placeholder and the SDD_MAX_WORKERS variable propagate it'],
+        ['Let any agent operate the kit with typed tools', 'The sdd MCP (pnpm sdd:mcp or harness mcp install); the sdd-kit skill brings the playbooks by situation and by role. SDD_HARNESS_HOME and SDD_USER_HOME redirect the machine-level install (tests and CI)'],
+      ],
+    },
+    {
       kind: 'cards',
       title: 'The four things that never change',
       items: [

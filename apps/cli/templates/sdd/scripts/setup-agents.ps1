@@ -393,6 +393,20 @@ if ((Get-Command node -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPat
     try { & node $tucuScript --sync } catch { Write-Host "! skipped         : tucu-ui sync - $($_.Exception.Message)" }
 }
 
+# Merge drivers for the sdd/ registries (git config of this clone only; never fatal).
+$mergeScript = Join-Path $root "sdd\scripts\sdd-merge.mjs"
+if ((Get-Command node -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath $mergeScript)) {
+    try { & node $mergeScript install --quiet 2>$null } catch { Write-Host "! skipped         : merge drivers - $($_.Exception.Message)" }
+}
+
+# MCP server of the kit: the "sdd" entry in .mcp.json, .vscode/mcp.json and .gemini/settings.json
+# while sdd/tools.json -> sdd_mcp is not off; --repair also refreshes the machine install and its
+# user-level registration, but only when the dev accepted it (~/.sdd-harness/config.json). Never fatal.
+$mcpScript = Join-Path $root "sdd\scripts\sdd-mcp-setup.mjs"
+if ((Get-Command node -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath $mcpScript)) {
+    try { & node $mcpScript --project --repair --quiet } catch { Write-Host "! skipped         : sdd mcp - $($_.Exception.Message)" }
+}
+
 # The root instruction files are what every harness reads first. `harness configure sdd` removes
 # the originals after absorbing them into sdd/dual-harness/ and relies on this script to link
 # them back; if linking failed for any reason, a real copy is worse than a link but infinitely
