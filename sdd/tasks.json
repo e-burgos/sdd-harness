@@ -621,6 +621,20 @@
           "tasks_done": 4
         }
       }
+    },
+    "spec-e-burgos-035-sdd-mcp": {
+      "cycles": {
+        "cycle-01": {
+          "file": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-01/tasks.json",
+          "module": "sdd-mcp",
+          "apps": [
+            "apps/cli"
+          ],
+          "status": "in-progress",
+          "tasks_total": 6,
+          "tasks_done": 0
+        }
+      }
     }
   }
 }

@@ -538,7 +538,7 @@
       "file": "sdd/specs/spec-e-burgos-035-sdd-mcp/spec-e-burgos-035-sdd-mcp.spec.md",
       "module": "sdd-mcp",
       "app": "apps/cli",
-      "status": "draft",
+      "status": "in-progress",
       "title": "MCP sdd y skill sdd-kit: el kit operable y entendido desde cualquier agente",
       "created_at": "2026-12-01",
       "completed_at": null,

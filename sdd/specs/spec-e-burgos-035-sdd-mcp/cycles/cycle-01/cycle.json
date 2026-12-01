@@ -1,0 +1,31 @@
+{
+  "$schema": "../../../../schemas/cycle.schema.json",
+  "cycle": 1,
+  "module": "sdd-mcp",
+  "spec": "spec-e-burgos-035-sdd-mcp",
+  "apps": [
+    "apps/cli"
+  ],
+  "phase": "catalog-and-server",
+  "flow": "full",
+  "objectives": [
+    "Catálogo único de comandos y servidor MCP sdd con tools tipadas, proyectos, estado, contexto y resources; registro de proyecto y ataduras del mod (US-2, US-4, US-5, US-6)"
+  ],
+  "status": "in-progress",
+  "started_at": "2026-12-01",
+  "completed_at": null,
+  "documents": {
+    "brief": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-01/brief.yaml",
+    "functional": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-01/functional.md",
+    "planner": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-01/planner.md",
+    "architect": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-01/architect.md",
+    "tasks": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-01/tasks.json"
+  },
+  "artifacts": [],
+  "metrics": null,
+  "tables_created": [],
+  "endpoints_implemented": [],
+  "components_created": [],
+  "issues_found": [],
+  "reviewer_report": null
+}

@@ -1,0 +1,138 @@
+{
+  "$schema": "../../../../schemas/cycle-tasks.schema.json",
+  "spec": "spec-e-burgos-035-sdd-mcp",
+  "cycle": 1,
+  "module": "sdd-mcp",
+  "apps": [
+    "apps/cli"
+  ],
+  "flow": "full",
+  "user_stories_generated": true,
+  "prerequisites": {
+    "tasks_generated": true
+  },
+  "tasks": [
+    {
+      "id": "TASK-001",
+      "title": "Catálogo commands.json + schema + test de contrato",
+      "user_stories": [
+        "US-2"
+      ],
+      "estimation_hours": 1.5,
+      "story_points": 3,
+      "depends_on": [],
+      "status": "pending",
+      "files": []
+    },
+    {
+      "id": "TASK-002",
+      "title": "Servidor MCP: lib/mcp-server.mjs (JSON-RPC stdio, schema, validador, argv, ejecución) y sdd-mcp.mjs",
+      "user_stories": [
+        "US-2"
+      ],
+      "estimation_hours": 2.5,
+      "story_points": 5,
+      "depends_on": [
+        "TASK-001"
+      ],
+      "status": "pending",
+      "files": []
+    },
+    {
+      "id": "TASK-003",
+      "title": "Proyectos y contexto: sdd_projects, sdd_status, sdd_context y resources",
+      "user_stories": [
+        "US-4",
+        "US-5"
+      ],
+      "estimation_hours": 1.5,
+      "story_points": 3,
+      "depends_on": [
+        "TASK-002"
+      ],
+      "status": "pending",
+      "files": []
+    },
+    {
+      "id": "TASK-004",
+      "title": "Registro de proyecto: sdd-mcp-setup.mjs, interruptor sdd_mcp, setup-agents y sdd:mcp",
+      "user_stories": [
+        "US-2"
+      ],
+      "estimation_hours": 1,
+      "story_points": 2,
+      "depends_on": [
+        "TASK-002"
+      ],
+      "status": "pending",
+      "files": []
+    },
+    {
+      "id": "TASK-005",
+      "title": "Mod: ataduras desde sdd:fix y mcp__sdd__*",
+      "user_stories": [
+        "US-6"
+      ],
+      "estimation_hours": 0.5,
+      "story_points": 1,
+      "depends_on": [],
+      "status": "pending",
+      "files": []
+    },
+    {
+      "id": "TASK-006",
+      "title": "Integración MCP real por stdio, validador, docs y cierre",
+      "user_stories": [
+        "US-2",
+        "US-4",
+        "US-5",
+        "US-6"
+      ],
+      "estimation_hours": 1,
+      "story_points": 2,
+      "depends_on": [
+        "TASK-003",
+        "TASK-004",
+        "TASK-005"
+      ],
+      "status": "pending",
+      "files": []
+    }
+  ],
+  "batches": [
+    {
+      "id": "B-01",
+      "app": "apps/cli",
+      "tasks": [
+        "TASK-001",
+        "TASK-002"
+      ],
+      "depends_on": [],
+      "role": "implementor-back"
+    },
+    {
+      "id": "B-02",
+      "app": "apps/cli",
+      "tasks": [
+        "TASK-003",
+        "TASK-004",
+        "TASK-005"
+      ],
+      "depends_on": [
+        "B-01"
+      ],
+      "role": "implementor-back"
+    },
+    {
+      "id": "B-03",
+      "app": "apps/cli",
+      "tasks": [
+        "TASK-006"
+      ],
+      "depends_on": [
+        "B-02"
+      ],
+      "role": "implementor-back"
+    }
+  ]
+}

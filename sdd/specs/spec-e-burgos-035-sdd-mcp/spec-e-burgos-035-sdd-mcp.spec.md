@@ -1,6 +1,6 @@
 # SPEC-e-burgos-035: MCP `sdd` y skill `sdd-kit` — el kit operable y entendido desde cualquier agente
 
-> Estado: **draft** (diseño para aprobar). Depende de spec-e-burgos-034. Flow propuesto: **full**: el MCP es un
+> Estado: **in-progress** (diseño aprobado por el dev el 2026-12-01). Depende de spec-e-burgos-034. Flow propuesto: **full**: el MCP es un
 > contrato que consumen todos los arneses, Studio y los repos de los usuarios.
 
 ## Resumen ejecutivo
@@ -74,12 +74,10 @@ Esta spec convierte el kit en algo que **cualquier agente descubre y opera igual
 - **D-09 Interruptor.** `sdd/tools.json → sdd_mcp` (prendido por defecto en instalaciones nuevas); prenderlo o
   apagarlo es del dev (`pnpm sdd:mcp --enable|--disable`), como rtk y el mod.
 
-## Preguntas para el dev
-1. **Registro a nivel usuario** (escribe `~/.claude.json`, `~/.gemini/settings.json`, el `mcp.json` de usuario de
-   VS Code y `~/.codex/config.toml`): ¿automático en `init`/`update`, o se pregunta una vez y `pnpm sdd:mcp --install`
-   lo hace explícito?
-2. **Tools que escriben** (abrir/cerrar fix, cerrar task, reservar, formatear): ¿disponibles para todos los agentes,
-   o solo para orquestador/reviewer/steward con los demás en solo lectura?
+## Decisiones del dev (2026-12-01)
+- **Registro a nivel usuario:** `init`/`update` preguntan una vez por máquina (sin TTY, solo registro de proyecto);
+  `pnpm sdd:mcp --install` lo hace explícito y el chequeo lo mantiene y repara después.
+- **Tools que escriben:** disponibles para todos los agentes, igual que `pnpm sdd:*`; la skill dice qué rol hace qué.
 
 ## Ciclos propuestos
 - **cycle-01 — Catálogo y servidor** (apps/cli): `commands.json` + schema, `sdd-mcp.mjs` stdio con tools, resources,
