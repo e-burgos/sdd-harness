@@ -24,6 +24,7 @@ pnpm sdd:pack <spec> cycle-XX <rol> [B-NN]            # paquete de contexto del 
 pnpm sdd:fix <spec|-> "título" --type … --severity …  # abre un fix (fixes.json + documento + SDD-BIND); `close` lo cierra con su usage
 pnpm sdd:reserve <spec> --ep N --comp N --migration   # reserva ids EP-/COMP- y un prefijo de migración (sdd/reservations.json)
 pnpm sdd:merge-drivers                                # registra en .git/config los merge drivers de los registros
+pnpm sdd:mcp [--status]                               # registra/verifica el servidor MCP `sdd` (tools tipadas de estos comandos; sdd/commands.json)
 ```
 
 - La única fuente del nombre y descripción del proyecto es [`global.json`](global.json) —

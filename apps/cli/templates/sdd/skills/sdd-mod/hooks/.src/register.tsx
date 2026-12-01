@@ -11,9 +11,11 @@ import {
   bandLine,
   bindFromCommand,
   bindFromEdit,
+  bindFromMcpTool,
   endSession,
   holderOf,
   inboxSection,
+  isSddMcpTool,
   judgeEdit,
   leaseEdit,
   leasesOf,
@@ -77,6 +79,16 @@ async function gate($: EngineInterface, filePath: string) {
   }
 }
 
+async function bindFromMcp($: EngineInterface, tool: string, result: unknown): Promise<void> {
+  try {
+    const outcome = await bindFromMcpTool(storeOf($), await $.session.root(), await sessionOf($), tool, result);
+    if (outcome && 'rejected' in outcome) $.ui.toast(outcome.rejected);
+    if (outcome && 'bound' in outcome) await refresh($);
+  } catch {
+    await Promise.resolve();
+  }
+}
+
 function holderTag(holder: 'mine' | 'other' | null): string {
   if (holder === 'mine') return '  ◀ esta sesión';
   return holder === 'other' ? '  ● en otra sesión' : '';
@@ -95,6 +107,7 @@ export const register: Register = (on) => {
   on('tool.call', async ($, e, next) => {
     const result = await next(e);
     if (result.deny !== undefined) return result;
+    if (isSddMcpTool(e.tool)) await bindFromMcp($, e.tool, result);
     try {
       const current = await read($, snapshot);
       if (!current?.settings.enabled) return result;

@@ -51,8 +51,9 @@ export type SessionStore = Reader & { write: (path: string, text: string) => Pro
 export type SessionContext = { id: string; now: number };
 
 const HARNESS = 'claude-code' as const;
-const BIND_COMMAND = /sdd:use|sdd:gate|spec-gate|sdd-use/;
-const GATE_COMMAND = /sdd:gate|spec-gate/;
+const BIND_COMMAND = /sdd:use|sdd:gate|spec-gate|sdd-use|sdd:fix|sdd-fix/;
+const GATE_COMMAND = /sdd:gate|spec-gate|sdd_gate/;
+const MCP_TOOL_PREFIX = 'mcp__sdd__';
 const OTHERS_SHOWN = 3;
 
 export type Verdict =
@@ -264,9 +265,10 @@ export async function loadSnapshot(
 
 export function outputText(result: unknown): string {
   if (typeof result === 'string') return result;
+  if (Array.isArray(result)) return result.map(outputText).filter((part) => part !== '').join('\n');
   if (result === null || typeof result !== 'object') return '';
-  const record = result as { stdout?: unknown; stderr?: unknown; result?: unknown; text?: unknown };
-  return [outputText(record.result), outputText(record.text), outputText(record.stdout), outputText(record.stderr)]
+  const record = result as { stdout?: unknown; stderr?: unknown; result?: unknown; text?: unknown; content?: unknown };
+  return [outputText(record.result), outputText(record.text), outputText(record.content), outputText(record.stdout), outputText(record.stderr)]
     .filter((part) => part !== '')
     .join('\n');
 }
@@ -294,14 +296,13 @@ function bindSourceOf(command: string, unit: UnitRef): BindSource {
   return unit.kind === 'spec' ? 'gate-a' : 'gate-b';
 }
 
-export async function bindFromCommand(
+async function bindFromOutput(
   store: SessionStore,
   root: string,
   session: SessionContext,
-  command: string,
   output: unknown,
+  sourceOf: (unit: UnitRef) => BindSource,
 ): Promise<BindOutcome> {
-  if (!BIND_COMMAND.test(command)) return null;
   const target = parseBindTarget(outputText(output));
   if (!target) return null;
   const tools = await readJson(store, `${root}/sdd/tools.json`).catch(() => null);
@@ -312,8 +313,32 @@ export async function bindFromCommand(
     return { rejected: `SDD: no até la sesión a ${unitKey(target.unit)}: no está abierta en ${tree}.` };
   }
   const dir = await resolveRegistryDir(store, root);
-  await bindSession(store, tree, dir, session, target.unit, bindSourceOf(command, target.unit));
+  await bindSession(store, tree, dir, session, target.unit, sourceOf(target.unit));
   return { bound: target.unit, worktree: tree };
+}
+
+export async function bindFromCommand(
+  store: SessionStore,
+  root: string,
+  session: SessionContext,
+  command: string,
+  output: unknown,
+): Promise<BindOutcome> {
+  if (!BIND_COMMAND.test(command)) return null;
+  return bindFromOutput(store, root, session, output, (unit) => bindSourceOf(command, unit));
+}
+
+export const isSddMcpTool = (tool: unknown): tool is string => typeof tool === 'string' && tool.startsWith(MCP_TOOL_PREFIX);
+
+export async function bindFromMcpTool(
+  store: SessionStore,
+  root: string,
+  session: SessionContext,
+  tool: string,
+  output: unknown,
+): Promise<BindOutcome> {
+  if (!isSddMcpTool(tool)) return null;
+  return bindFromOutput(store, root, session, output, (unit) => bindSourceOf(tool, unit));
 }
 
 export async function bindFromEdit(

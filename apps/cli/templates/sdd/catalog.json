@@ -146,6 +146,9 @@
       "file": "api.schema.json"
     },
     {
+      "file": "commands.schema.json"
+    },
+    {
       "file": "components.schema.json"
     },
     {

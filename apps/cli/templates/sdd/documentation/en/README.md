@@ -133,6 +133,8 @@ sdd/
 │   ├── sdd-fix.mjs                    ← Opens and closes a fix with its document and usage (pnpm sdd:fix)
 │   ├── sdd-reserve.mjs                ← Reserves EP-/COMP- ids and a migration prefix per spec (pnpm sdd:reserve)
 │   ├── sdd-merge.mjs                  ← Git merge drivers for the registries (pnpm sdd:merge-drivers)
+│   ├── sdd-mcp.mjs                    ← Kit MCP server: typed tools over these scripts, status and context (pnpm sdd:mcp)
+│   ├── sdd-mcp-setup.mjs              ← Registers the server in .mcp.json, .vscode/mcp.json and .gemini/settings.json (pnpm sdd:mcp)
 │   ├── sdd-branch.mjs                 ← Cycle branch per profile (pnpm sdd:branch)
 │   ├── sdd-pr.mjs                     ← Cycle PR with the reviewer summary (pnpm sdd:pr)
 │   ├── rebuild-tasks-index.mjs        ← Regenerates the tasks index (pnpm sdd:rebuild-tasks-index)
@@ -396,7 +398,16 @@ spec's app and a migration prefix (`sdd/reservations.json`, looking at every wor
 reservation or inside another one, and the reservation is released when the spec closes
 (`pnpm sdd:reserve prune`).
 
-**GitHub.** `harness github connect` creates the repo with your `gh` (private by default), pushes the
+**Kit MCP server.** `sdd/scripts/sdd-mcp.mjs` exposes as typed tools (`sdd_use`, `sdd_gate`,
+`sdd_task_start|done`, `sdd_fix_open|close`, `sdd_reserve*`, `sdd_validate`, `sdd_verify`,
+`sdd_format*`, `sdd_pack`…) the same scripts you run with `pnpm sdd:*`, following the catalog
+`sdd/commands.json`: it validates the arguments before running and returns the script's JSON, so
+the agent never builds flags by shell. It adds `sdd_projects`, `sdd_status` (state in a few lines),
+`sdd_context` (the `sdd:pack` pack of a role) and the `sdd://<project>/…` resources.
+`setup-agents` registers it as `sdd` in `.mcp.json`, `.vscode/mcp.json` and `.gemini/settings.json`
+(`pnpm sdd:mcp` repeats it, `--status` does a real `initialize` and `--disable` turns it off:
+`sdd/tools.json → sdd_mcp`). With the Claude Code mod, `mcp__sdd__sdd_use|gate|fix_open` bind the
+session just like the shell. (private by default), pushes the
 kit CI (`.github/workflows/sdd-validate.yml`) and, only if you ask (`--protect` or
 `harness github protect`), requires `sdd:validate` as a status check. With a branch per cycle
 (profile `team`, or `github.branch_per_cycle` in `global.json`), `pnpm sdd:branch <spec> cycle-XX`

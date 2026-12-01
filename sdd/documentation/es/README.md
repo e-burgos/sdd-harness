@@ -133,6 +133,8 @@ sdd/
 │   ├── sdd-fix.mjs                    ← Abre y cierra un fix con su documento y usage (pnpm sdd:fix)
 │   ├── sdd-reserve.mjs                ← Reserva ids EP-/COMP- y prefijo de migración por spec (pnpm sdd:reserve)
 │   ├── sdd-merge.mjs                  ← Merge drivers de git para los registros (pnpm sdd:merge-drivers)
+│   ├── sdd-mcp.mjs                    ← Servidor MCP del kit: tools tipadas sobre estos scripts, estado y contexto (pnpm sdd:mcp)
+│   ├── sdd-mcp-setup.mjs              ← Registra el servidor en .mcp.json, .vscode/mcp.json y .gemini/settings.json (pnpm sdd:mcp)
 │   ├── sdd-branch.mjs                 ← Rama del ciclo según perfil (pnpm sdd:branch)
 │   ├── sdd-pr.mjs                     ← PR del ciclo con el resumen del reviewer (pnpm sdd:pr)
 │   ├── rebuild-tasks-index.mjs        ← Regenera el índice de tasks (pnpm sdd:rebuild-tasks-index)
@@ -394,6 +396,17 @@ cambió distinto en los dos lados. `tasks.json` y `catalog.json` se regeneran de
 app de la spec y un prefijo de migración (`sdd/reservations.json`, mirando todos los worktrees);
 `sdd:validate` avisa —o falla con `"policy": "error"`— si una spec usa ids fuera de su reserva o en
 la de otra, y la reserva se libera al cerrar la spec (`pnpm sdd:reserve prune`).
+
+**Servidor MCP del kit.** `sdd/scripts/sdd-mcp.mjs` expone como tools tipadas (`sdd_use`, `sdd_gate`,
+`sdd_task_start|done`, `sdd_fix_open|close`, `sdd_reserve*`, `sdd_validate`, `sdd_verify`,
+`sdd_format*`, `sdd_pack`…) los mismos scripts que corrés con `pnpm sdd:*`, según el catálogo
+`sdd/commands.json`: valida los argumentos antes de ejecutar y devuelve el JSON del script, así el
+agente no arma flags por shell. Suma `sdd_projects`, `sdd_status` (estado en pocas líneas),
+`sdd_context` (el paquete de `sdd:pack` de un rol) y los resources `sdd://<proyecto>/…`.
+`setup-agents` lo registra como `sdd` en `.mcp.json`, `.vscode/mcp.json` y `.gemini/settings.json`
+(`pnpm sdd:mcp` lo repite, `--status` hace un `initialize` real y `--disable` lo apaga:
+`sdd/tools.json → sdd_mcp`). Con el mod de Claude Code, `mcp__sdd__sdd_use|gate|fix_open` atan la
+sesión igual que el shell.
 
 **GitHub.** `harness github connect` crea el repo con tu `gh` (privado por defecto), sube el CI del
 kit (`.github/workflows/sdd-validate.yml`) y, solo si lo pedís (`--protect` o

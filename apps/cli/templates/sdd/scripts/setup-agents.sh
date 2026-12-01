@@ -268,6 +268,12 @@ if command -v node >/dev/null 2>&1 && [ -f "$ROOT/sdd/scripts/sdd-merge.mjs" ]; 
   node "$ROOT/sdd/scripts/sdd-merge.mjs" install --quiet || true
 fi
 
+# MCP server of the kit: the "sdd" entry in .mcp.json, .vscode/mcp.json and .gemini/settings.json
+# while sdd/tools.json -> sdd_mcp is not off (never fatal).
+if command -v node >/dev/null 2>&1 && [ -f "$ROOT/sdd/scripts/sdd-mcp-setup.mjs" ]; then
+  node "$ROOT/sdd/scripts/sdd-mcp-setup.mjs" --project --quiet || true
+fi
+
 echo ""
 if [ "${#CONFLICTS[@]}" -gt 0 ]; then
   echo "⚠ ${#CONFLICTS[@]} item(s) kept as yours — the kit version is next to each as *.new:"

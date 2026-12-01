@@ -31,6 +31,7 @@
     "sdd:reserve": "node sdd/scripts/sdd-reserve.mjs",
     "sdd:fix": "node sdd/scripts/sdd-fix.mjs",
     "sdd:format": "node sdd/scripts/sdd-format.mjs",
+    "sdd:mcp": "node sdd/scripts/sdd-mcp-setup.mjs",
     "postinstall": "node -e \"const f='sdd/scripts/setup-rtk.mjs';if(require('fs').existsSync(f)){require('child_process').execFileSync(process.execPath,[f],{stdio:'inherit'})}\""
   },
   "dependencies": {

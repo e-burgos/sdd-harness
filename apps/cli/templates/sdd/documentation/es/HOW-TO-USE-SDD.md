@@ -206,6 +206,9 @@ del kit unen los registros por id (`pnpm sdd:merge-drivers` los registra; `setup
 **Un arreglo sobre una spec cerrada** no necesita editar `fixes.json` a mano:
 `pnpm sdd:fix <spec> "título" --type BUGFIX --severity low` lo registra, crea su documento y ata la
 sesión; `pnpm sdd:fix close <FIX-id> --files … --tokens … --model … --effort … --agent …` lo cierra.
+**Sin armar flags por shell:** el servidor MCP `sdd` (registrado por `setup-agents`; `pnpm sdd:mcp --status`
+lo verifica) ofrece esos mismos comandos como tools tipadas (`sdd_fix_open`, `sdd_task_done`…) más
+`sdd_status` y `sdd_context`.
 
 **Proyecto en GitHub.** Con `gh` instalado y autenticado, `harness github connect` crea el repo,
 sube el CI del kit y deja `origin`; `--protect` (o `harness github protect`) exige `sdd:validate`.

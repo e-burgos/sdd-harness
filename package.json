@@ -37,7 +37,8 @@
     "sdd:merge-drivers": "node sdd/scripts/sdd-merge.mjs install",
     "sdd:reserve": "node sdd/scripts/sdd-reserve.mjs",
     "sdd:fix": "node sdd/scripts/sdd-fix.mjs",
-    "sdd:format": "node sdd/scripts/sdd-format.mjs"
+    "sdd:format": "node sdd/scripts/sdd-format.mjs",
+    "sdd:mcp": "node sdd/scripts/sdd-mcp-setup.mjs"
   },
   "devDependencies": {
     "ajv": "^8.20.0",

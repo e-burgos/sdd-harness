@@ -809,6 +809,23 @@ if (existsSync(join(SDD, 'tools.json'))) {
   }
 }
 
+if (existsSync(join(SDD, 'commands.json'))) {
+  const catalogDoc = validate('commands.json', 'commands.schema.json');
+  const packagePath = join(REPO, 'package.json');
+  if (Array.isArray(catalogDoc?.commands) && existsSync(packagePath)) {
+    let scripts = null;
+    try {
+      scripts = loadJson(packagePath).scripts ?? {};
+    } catch {
+      scripts = null;
+    }
+    const missingScripts = scripts && [...new Set(catalogDoc.commands.map((command) => command.pnpm))].filter((name) => !(name in scripts));
+    if (missingScripts?.length) {
+      warn('commands.json', `package.json has no script ${sample(missingScripts.map((name) => `"${name}"`))} — run harness update sdd`);
+    }
+  }
+}
+
 // ---- 12c. Execution blocks, verify.json and core size — all optional, warnings only ----
 {
   const DEFAULT_BLOCK_CAPS = { tasks: 4, points: 12 };

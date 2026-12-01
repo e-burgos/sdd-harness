@@ -6,6 +6,12 @@
         "-y",
         "@e-burgos/tucu-ui-mcp@0.16.0"
       ]
+    },
+    "sdd": {
+      "command": "node",
+      "args": [
+        "sdd/scripts/sdd-mcp.mjs"
+      ]
     }
   }
 }
