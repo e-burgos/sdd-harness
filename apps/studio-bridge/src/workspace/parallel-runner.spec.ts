@@ -39,6 +39,7 @@ beforeEach(async () => {
   await writeFile(path.join(root, 'sdd', 'global.json'), JSON.stringify({ project: 'p', profile: 'team' }));
   await writeFile(path.join(root, 'sdd', 'fixes.json'), JSON.stringify({ fixes: [] }));
   execFileSync('git', ['init', '-q'], { cwd: root });
+  execFileSync('git', ['config', 'github.user', 't'], { cwd: root });
   parallel = createParallelRunner(root);
 });
 afterEach(async () => {

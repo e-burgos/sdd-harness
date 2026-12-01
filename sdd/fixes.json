@@ -2458,6 +2458,38 @@
         "source": "agent-usage-notification",
         "recorded_at": "2026-12-01"
       }
+    },
+    {
+      "id": "FIX-e-burgos-024",
+      "author": "e-burgos",
+      "spec_id": null,
+      "fix_document": "sdd/fixes/fix-e-burgos-024.md",
+      "type": "BUGFIX",
+      "severity": "low",
+      "created_at": "2026-12-01",
+      "resolved_at": "2026-12-01",
+      "title": "Tests del puente de Studio dependían de la identidad de git del runner",
+      "estimation_hours": 0.25,
+      "description": "Tres tests de parallel-runner.spec.ts abren un fix sin --author. Desde FIX-e-burgos-023 sdd:fix ya no toma el autor de la spec, así que en el runner de CI (sin github.user ni user.name) fallan con «cannot tell the author». El CI del PR #97 quedó en rojo.",
+      "justification": "Bloquea el merge de #97; solo toca un test.",
+      "related_modules": [],
+      "affected_files": [
+        "apps/studio-bridge/src/workspace/parallel-runner.spec.ts"
+      ],
+      "test_reference": "parallel-runner.spec.ts con GIT_CONFIG_GLOBAL=/dev/null",
+      "status": "implemented",
+      "cycle": null,
+      "usage": {
+        "provider_model": "claude/fable",
+        "effort": "medium",
+        "agent": "implementor-back",
+        "tokens_in": 12750,
+        "tokens_out": 2250,
+        "tokens_total": 15000,
+        "approx": true,
+        "source": "declared-estimate",
+        "recorded_at": "2026-12-01"
+      }
     }
   ]
 }
