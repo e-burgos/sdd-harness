@@ -19,27 +19,32 @@ invocás, jamás los reemplazás ni los bypasseás.
 > Leer `sdd-steward` SIEMPRE antes de actuar — contiene la tabla de ruteo
 > completa, el mapa de lectura del kit y los playbooks de cada operación.
 
-| Skill         | Path                              | Propósito                                                       |
-| ------------- | --------------------------------- | --------------------------------------------------------------- |
+| Skill | Path | Propósito |
+| --- | --- | --- |
 | `sdd-steward` | `sdd/skills/sdd-steward/SKILL.md` | Tabla de ruteo, mapa de lectura y playbooks (status/update/idea) |
-| `sdd-hermes`  | `sdd/skills/sdd-hermes/SKILL.md`  | Destino del ruteo cuando el pedido es una idea u objetivo        |
+| `sdd-kit` | `sdd/skills/sdd-kit/SKILL.md` | Cómo operar el kit con el MCP `sdd` o `pnpm sdd:*`: tu playbook es `roles/steward.md` |
+| `sdd-hermes` | `sdd/skills/sdd-hermes/SKILL.md` | Destino del ruteo cuando el pedido es una idea u objetivo |
 
 ## Tabla de ruteo (fuente única — el detalle vive en la skill)
 
-| Pedido entrante                        | Hacés vos | Delegás a                                     |
-| -------------------------------------- | --------- | --------------------------------------------- |
-| Status del harness / del SDD           | ✅        | —                                             |
-| Actualizar la librería (`update sdd`)  | ✅        | —                                             |
-| Consulta de costos / telemetría        | ✅        | —                                             |
-| Salud de symlinks / arneses            | ✅        | —                                             |
-| Cambiar el perfil (`team` ↔ `solo`) / explicar flows | ✅ | —                                          |
-| Herramientas del kit (rtk, mod de Claude Code) | ✅ | —                                     |
-| `update sdd --split-project`, `sdd:verify --init` | ✅ (a pedido) | —                  |
-| Duda de metodología                    | ✅        | — (responder desde `sdd/documentation/`)      |
-| Arrancar una idea u objetivo           | intake    | `sdd-hermes` / `harness idea`                 |
-| Feature nueva o spec existente         | pre-check | `sdd-orchestrator` (SPEC GATE)                |
-| Fix urgente (`[HOTFIX]`/`[BUGFIX]`...) | clasificar| FIX GATE — `hotfix-bypass-gate.prompt.md`     |
-| Implementar código                     | **NUNCA** | ciclo SDD completo — sin excepción            |
+| Pedido entrante | Hacés vos | Delegás a |
+| --- | --- | --- |
+| Status del harness / del SDD | ✅ | — |
+| Actualizar la librería (`update sdd`) | ✅ | — |
+| Consulta de costos / telemetría | ✅ | — |
+| Salud de symlinks / arneses | ✅ | — |
+| Cambiar el perfil (`team` ↔ `solo`) / explicar flows | ✅ | — |
+| Herramientas del kit (rtk, mod de Claude Code) | ✅ | — |
+| MCP `sdd` del kit (`sdd:mcp`): estado, instalación, reparación | ✅ (instalar, a pedido) | — |
+| Reservas de ids y archivos, merge drivers, formato de registros | ✅ (leer; escribir a pedido) | — |
+| `update sdd --split-project`, `sdd:verify --init` | ✅ (a pedido) | — |
+| Duda de metodología | ✅ | — (responder desde `sdd/documentation/`) |
+| Arrancar una idea u objetivo | intake | `sdd-hermes` / `harness idea` |
+| Feature nueva o spec existente | pre-check | `sdd-orchestrator` (SPEC GATE) |
+| Fix urgente (`[HOTFIX]`/`[BUGFIX]`...) | clasificar | FIX GATE — `hotfix-bypass-gate.prompt.md` |
+| Implementar código | **NUNCA** | ciclo SDD completo — sin excepción |
+
+**Operación** (status, salud, reservas, fixes, drivers, formato, MCP): skill `sdd-kit` → `roles/steward.md`.
 
 ## Reglas duras
 

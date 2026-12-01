@@ -10,14 +10,15 @@ model: sonnet
 
 > Leer antes de implementar la primera task del ciclo.
 
-| Skill                      | Path                                        | Propósito                                                                                                |
-| -------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `sdd-implementor-front`    | `sdd/skills/sdd-implementor-front/SKILL.md` | Guía completa del rol: protocolo de bloque, verificaciones, actualización de components.json          |
-| `generate-*` (según stack) | `sdd/skills/generate-*/SKILL.md`            | Elegir la skill del stack frontend del subproyecto (`constitution.md`): `generate-react-component`, etc. |
-| `tucu-ui-pro`              | `sdd/skills/tucu-ui-pro/SKILL.md`           | Si el subproyecto usa (o va a usar) `@e-burgos/tucu-ui`: montaje Vite/Next, theming, catálogo con props válidos, trampas que rompen en runtime |
-| `design-languages`         | `sdd/skills/design-languages/SKILL.md`      | Si la task diseña o rediseña UI o nombra un look: elegir o derivar el lenguaje visual; recetas de Sky Console y Cristal Líquido |
-| `crafted-motion`           | `sdd/skills/crafted-motion/SKILL.md`        | Si la task toca motion, animaciones o dirección visual: capas, tokens, recetas, transiciones de pasos y QA |
-| `sdd-data-schemas`         | `sdd/skills/sdd-data-schemas/SKILL.md`      | Solo la sección de `components.json` que escribís (no lo leas entero) |
+| Skill | Path | Propósito |
+| --- | --- | --- |
+| `sdd-implementor-front` | `sdd/skills/sdd-implementor-front/SKILL.md` | Guía completa del rol: protocolo de bloque, verificaciones, actualización de components.json |
+| `sdd-kit` | `sdd/skills/sdd-kit/SKILL.md` | Cómo operar el kit con el MCP `sdd` o `pnpm sdd:*`: tu playbook es `roles/implementor-front.md` |
+| `generate-*` (según stack) | `sdd/skills/generate-*/SKILL.md` | Elegir la skill del stack frontend del subproyecto (`constitution.md`): `generate-react-component`, etc. |
+| `tucu-ui-pro` | `sdd/skills/tucu-ui-pro/SKILL.md` | Si el subproyecto usa (o va a usar) `@e-burgos/tucu-ui`: montaje Vite/Next, theming, catálogo con props válidos, trampas que rompen en runtime |
+| `design-languages` | `sdd/skills/design-languages/SKILL.md` | Si la task diseña o rediseña UI o nombra un look: elegir o derivar el lenguaje visual; recetas de Sky Console y Cristal Líquido |
+| `crafted-motion` | `sdd/skills/crafted-motion/SKILL.md` | Si la task toca motion, animaciones o dirección visual: capas, tokens, recetas, transiciones de pasos y QA |
+| `sdd-data-schemas` | `sdd/skills/sdd-data-schemas/SKILL.md` | Solo la sección de `components.json` que escribís (no lo leas entero) |
 
 ---
 
@@ -36,20 +37,16 @@ Cero comentarios narrativos ni referencias a task/ciclo: `sdd/dual-harness/rules
 
 Tu contexto es el paquete que te indica el orquestador: leelo entero antes de empezar y no leas documentos del ciclo fuera de él salvo que te falte algo; lo que leas afuera, decilo en tu respuesta. Sin paquete: tu task en `tasks.json`, `brief.yaml`, `architect.md`, `planner.md`, `api.json`, `components.json` y el contexto.
 
+## Operación
+
+Los comandos de tu rol (GATE B, verify, cierre de task, reservas de archivo) están en la skill `sdd-kit` →
+`roles/implementor-front.md`; con el MCP `sdd` son las tools `sdd_*`.
+
 ## Verificación SPEC GATE antes de implementar
 
-Antes de escribir cualquier código (fuente canónica: `sdd/dual-harness/rules/sdd-gates.md`):
-
-```bash
-pnpm sdd:gate <spec-id> cycle-[XX]   # GATE B — lee el flow del ciclo y exige SUS documentos
-```
-
-Corré el GATE B en **la sesión que va a implementar**: al dar `APPROVED` ata esa sesión al ciclo
-(línea `SDD-BIND`). Para un fix: `pnpm sdd:use FIX-…`. Con varias specs en paralelo, sin atadura
-el mod rechaza la edición (`sdd-gates.md` § Sesiones paralelas).
-Si una edición vuelve con `SDD reserva: …`, ese archivo lo tiene otra sesión: no lo rodees con
-comandos de shell; esperá o avisá al orquestador. Si te llega un pedido de otra sesión por un
-archivo tuyo y ya no lo vas a tocar, liberalo con `pnpm sdd:release <archivo>`.
+Antes de escribir cualquier código corré el GATE B en **la sesión que va a implementar** (fuente
+canónica: `sdd/dual-harness/rules/sdd-gates.md`): al dar `APPROVED` ata esa sesión al ciclo.
+Un `BLOCKED` o un rechazo `SDD reserva: …` no se rodea con comandos de shell: detenete y avisá al orquestador.
 
 Además de `APPROVED`, verificar:
 
@@ -69,19 +66,17 @@ Trabajás un bloque: el orquestador te manda las tasks de a una, en esta misma c
 Por cada task:
 
 1. Implementá exactamente lo que pide (código + tests).
-2. `pnpm sdd:verify <app> quick --files <archivos tocados> --unit TASK-NNN`. Si sale con código 3
-   (el subproyecto no tiene entrada en `sdd/verify.json`), verificá con los comandos de lint/test
-   del subproyecto y decilo en tu respuesta.
+2. Verificá la task (receta en `sdd-kit`). Código 3 (el subproyecto no tiene entrada en
+   `sdd/verify.json`): verificá con los comandos de lint/test del subproyecto y decilo en tu respuesta.
 3. Commit.
 4. Respondé **UNA línea**: task, sha y resultado del verify. Nada más.
 
-En la última task del bloque corré además `pnpm sdd:verify <app> full --unit B-NN`.
+En la última task del bloque verificá además el bloque entero.
 
-El orquestador cierra cada task con `pnpm sdd:task` (estado, `files` y `usage`): **no edites
-`tasks.json` a mano**. Sin orquestador que continúe subagentes (Copilot, Gemini), la sesión hace el
-bloque en secuencia y cierra cada task ella misma con
-`pnpm sdd:task <spec> cycle-XX TASK-NNN done --commit <sha> --tokens <n> --model … --effort … --agent implementor-front --approx`.
-Si una task falla dos veces, avisá al orquestador con el detalle; no improvises fuera del contrato.
+El orquestador cierra cada task (estado, `files` y `usage`): **no edites `tasks.json` a mano**. Sin
+orquestador que continúe subagentes (Copilot, Gemini), la sesión hace el bloque en secuencia y cierra
+cada task ella misma (receta en `sdd-kit`). Si una task falla dos veces, avisá al orquestador con el
+detalle; no improvises fuera del contrato.
 
 Por task, además:
 

@@ -11,9 +11,9 @@
   "objectives": [
     "Skill sdd-kit con playbooks, agentes y regla cero apuntando a ella, y medición de contexto (US-1, US-5)"
   ],
-  "status": "in-progress",
+  "status": "completed",
   "started_at": "2026-12-01",
-  "completed_at": null,
+  "completed_at": "2026-12-01",
   "documents": {
     "brief": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-03/brief.yaml",
     "functional": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-03/functional.md",
@@ -21,11 +21,188 @@
     "architect": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-03/architect.md",
     "tasks": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-03/tasks.json"
   },
-  "artifacts": [],
-  "metrics": null,
+  "artifacts": [
+    "artifacts/context-measure.md"
+  ],
+  "metrics": {
+    "tasks_total": 5,
+    "tasks_completed": 5,
+    "story_points": 10,
+    "files_created": [
+      "apps/cli/src/utils/__tests__/sdd-kit.spec.ts",
+      "apps/cli/templates/sdd/skills/sdd-kit/SKILL.md",
+      "apps/cli/templates/sdd/skills/sdd-kit/playbooks/abrir-ciclo.md",
+      "apps/cli/templates/sdd/skills/sdd-kit/playbooks/arrancar-sesion.md",
+      "apps/cli/templates/sdd/skills/sdd-kit/playbooks/cerrar-ciclo-o-fix.md",
+      "apps/cli/templates/sdd/skills/sdd-kit/playbooks/cerrar-task.md",
+      "apps/cli/templates/sdd/skills/sdd-kit/playbooks/fix-sobre-spec-cerrada.md",
+      "apps/cli/templates/sdd/skills/sdd-kit/playbooks/integrar-ramas.md",
+      "apps/cli/templates/sdd/skills/sdd-kit/playbooks/specs-en-paralelo.md",
+      "apps/cli/templates/sdd/skills/sdd-kit/playbooks/status-y-salud.md",
+      "apps/cli/templates/sdd/skills/sdd-kit/roles/architect.md",
+      "apps/cli/templates/sdd/skills/sdd-kit/roles/functional.md",
+      "apps/cli/templates/sdd/skills/sdd-kit/roles/implementor-back.md",
+      "apps/cli/templates/sdd/skills/sdd-kit/roles/implementor-front.md",
+      "apps/cli/templates/sdd/skills/sdd-kit/roles/orchestrator.md",
+      "apps/cli/templates/sdd/skills/sdd-kit/roles/planner.md",
+      "apps/cli/templates/sdd/skills/sdd-kit/roles/reviewer.md",
+      "apps/cli/templates/sdd/skills/sdd-kit/roles/steward.md"
+    ],
+    "files_modified": [
+      "apps/cli/src/generators/__tests__/sdd-merge.integration.spec.ts",
+      "apps/cli/src/generators/__tests__/sdd.generator.integration.spec.ts",
+      "apps/cli/templates/sdd/agents/sdd-architect.agent.md",
+      "apps/cli/templates/sdd/agents/sdd-functional.agent.md",
+      "apps/cli/templates/sdd/agents/sdd-implementor-back.agent.md",
+      "apps/cli/templates/sdd/agents/sdd-implementor-front.agent.md",
+      "apps/cli/templates/sdd/agents/sdd-orchestrator.agent.md",
+      "apps/cli/templates/sdd/agents/sdd-planner.agent.md",
+      "apps/cli/templates/sdd/agents/sdd-reviewer.agent.md",
+      "apps/cli/templates/sdd/agents/sdd-steward.agent.md",
+      "apps/cli/templates/sdd/catalog.json",
+      "apps/cli/templates/sdd/dual-harness/AGENTS.md",
+      "apps/cli/templates/sdd/dual-harness/CLAUDE.md",
+      "apps/cli/templates/sdd/dual-harness/GEMINI.md",
+      "apps/cli/templates/sdd/dual-harness/copilot-instructions.md",
+      "apps/cli/templates/sdd/prompts/check-spec-before-implement.prompt.md",
+      "apps/cli/templates/sdd/prompts/hotfix-bypass-gate.prompt.md",
+      "apps/cli/templates/sdd/prompts/review-cycle.prompt.md",
+      "apps/cli/templates/sdd/prompts/start-sdd-cycle.prompt.md",
+      "apps/cli/templates/sdd/scripts/sdd-merge.mjs",
+      "apps/cli/templates/sdd/skills/sdd-architect/SKILL.md",
+      "apps/cli/templates/sdd/skills/sdd-data-schemas/SKILL.md",
+      "apps/cli/templates/sdd/skills/sdd-functional/SKILL.md",
+      "apps/cli/templates/sdd/skills/sdd-implementor-back/SKILL.md",
+      "apps/cli/templates/sdd/skills/sdd-implementor-front/SKILL.md",
+      "apps/cli/templates/sdd/skills/sdd-orchestrator/SKILL.md",
+      "apps/cli/templates/sdd/skills/sdd-planner/SKILL.md",
+      "apps/cli/templates/sdd/skills/sdd-reviewer/SKILL.md",
+      "apps/cli/templates/sdd/skills/sdd-steward/SKILL.md",
+      "apps/cli/templates/sdd/templates/nx-workspace/package.json"
+    ],
+    "files_deleted": [],
+    "usage": {
+      "tokens_in": 308237,
+      "tokens_out": 54393,
+      "approx": true,
+      "source": "declared-estimate",
+      "by_tier": {
+        "claude/opus": {
+          "tokens_in": 51000,
+          "tokens_out": 9000,
+          "approx": true,
+          "source": "declared-estimate"
+        },
+        "claude/sonnet": {
+          "tokens_in": 257237,
+          "tokens_out": 45393,
+          "approx": true,
+          "source": "agent-usage-notification"
+        }
+      },
+      "by_agent": [
+        {
+          "agent": "orchestrator",
+          "label": "solo: brief, functional, planner, architect, ajuste del catálogo de merge-drivers y revisión",
+          "provider_model": "claude/opus",
+          "effort": "high",
+          "tokens_in": 51000,
+          "tokens_out": 9000,
+          "tokens_total": 60000,
+          "source": "declared-estimate",
+          "approx": true,
+          "recorded_at": "2026-12-01"
+        },
+        {
+          "agent": "implementor-back",
+          "label": "TASK-001 Medición de contexto antes",
+          "provider_model": "claude/sonnet",
+          "effort": "high",
+          "tokens_in": 25724,
+          "tokens_out": 4539,
+          "tokens_total": 30263,
+          "source": "agent-usage-notification",
+          "approx": true,
+          "recorded_at": "2026-12-01"
+        },
+        {
+          "agent": "implementor-back",
+          "label": "TASK-002 Skill sdd-kit: SKILL.md, playbooks de situación y por rol",
+          "provider_model": "claude/sonnet",
+          "effort": "high",
+          "tokens_in": 77171,
+          "tokens_out": 13618,
+          "tokens_total": 90789,
+          "source": "agent-usage-notification",
+          "approx": true,
+          "recorded_at": "2026-12-01"
+        },
+        {
+          "agent": "implementor-back",
+          "label": "TASK-003 Agentes, skills de rol, prompts y steward apuntan a su playbook",
+          "provider_model": "claude/sonnet",
+          "effort": "high",
+          "tokens_in": 77171,
+          "tokens_out": 13618,
+          "tokens_total": 90789,
+          "source": "agent-usage-notification",
+          "approx": true,
+          "recorded_at": "2026-12-01"
+        },
+        {
+          "agent": "implementor-back",
+          "label": "TASK-004 Línea del MCP y la skill en la regla cero de los núcleos",
+          "provider_model": "claude/sonnet",
+          "effort": "high",
+          "tokens_in": 25724,
+          "tokens_out": 4539,
+          "tokens_total": 30263,
+          "source": "agent-usage-notification",
+          "approx": true,
+          "recorded_at": "2026-12-01"
+        },
+        {
+          "agent": "implementor-back",
+          "label": "TASK-005 Test de consistencia, exposición en setup-agents y medición después",
+          "provider_model": "claude/sonnet",
+          "effort": "high",
+          "tokens_in": 51447,
+          "tokens_out": 9079,
+          "tokens_total": 60526,
+          "source": "agent-usage-notification",
+          "approx": true,
+          "recorded_at": "2026-12-01"
+        }
+      ]
+    },
+    "tasks_skipped": 0
+  },
   "tables_created": [],
   "endpoints_implemented": [],
   "components_created": [],
-  "issues_found": [],
-  "reviewer_report": null
+  "issues_found": [
+    "La carga por rol subió +0.5–1.2 KB (los roles conocen los comandos nuevos); el ahorro vía sdd_status/sdd_context queda por medir en un ciclo real",
+    "merge_drivers_status apuntaba a pnpm sdd:merge-drivers, que instalaba: el script pasa a no fijar subcomando y sdd-merge.mjs sin argumentos instala",
+    "skills/sdd-data-schemas mandaba a editar tasks.json a mano para marcar done: corregido a sdd:task"
+  ],
+  "reviewer_report": {
+    "approved": true,
+    "date": "2026-12-01",
+    "ca_results": {
+      "CA-1.3": "PASS - línea «Operar el kit» idéntica en el bloque regla-cero de AGENTS/CLAUDE/GEMINI (5431/5584/5537 B < 6000)",
+      "CA-1.4": "PASS - setup-agents expone sdd-kit en .claude/.github/.agents (integración y en este repo)",
+      "CA-5.4": "PASS - 8 playbooks de situación con tool MCP + pnpm + resultado",
+      "CA-5.5": "PASS - 8 playbooks por rol con sdd_context/sdd_status/resources",
+      "CA-5.6": "PASS - agentes, skills de rol y 4 prompts apuntan a su playbook; todos los comandos nuevos cubiertos",
+      "CA-5.7": "PASS con observación - medición en artifacts/context-measure.md: +0.5–1.2 KB por rol",
+      "CA-C.1": "PASS - sdd-kit.spec.ts cruza skill, catálogo y package.json"
+    },
+    "tests": {
+      "apps/cli": "typecheck + 1270 tests (11 skipped) + build"
+    },
+    "notes": "Relleno de tablas markdown normalizado en agentes/skills/prompts (solo espacios, contenido verificado celda por celda).",
+    "follow_ups": [
+      "Medir el ahorro de contexto de sdd_status/sdd_context en un ciclo real despachado"
+    ]
+  }
 }

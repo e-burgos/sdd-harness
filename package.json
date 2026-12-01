@@ -34,7 +34,7 @@
     "sdd:verify": "node sdd/scripts/sdd-verify.mjs",
     "sdd:task": "node sdd/scripts/sdd-task.mjs",
     "sdd:pack": "node sdd/scripts/sdd-pack.mjs",
-    "sdd:merge-drivers": "node sdd/scripts/sdd-merge.mjs install",
+    "sdd:merge-drivers": "node sdd/scripts/sdd-merge.mjs",
     "sdd:reserve": "node sdd/scripts/sdd-reserve.mjs",
     "sdd:fix": "node sdd/scripts/sdd-fix.mjs",
     "sdd:format": "node sdd/scripts/sdd-format.mjs",

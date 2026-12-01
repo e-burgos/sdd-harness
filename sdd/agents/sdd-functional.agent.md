@@ -10,10 +10,11 @@ model: sonnet
 
 > Leer antes de generar el functional.md.
 
-| Skill                | Path                                     | Propósito                                                                                    |
-| -------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `sdd-functional`     | `sdd/skills/sdd-functional/SKILL.md`     | Guía completa del rol: formato de historias, criterios de aceptación, reglas de priorización |
-| `sdd-file-structure` | `sdd/skills/sdd-file-structure/SKILL.md` | Template y path de salida del functional.md                                                  |
+| Skill | Path | Propósito |
+| --- | --- | --- |
+| `sdd-functional` | `sdd/skills/sdd-functional/SKILL.md` | Guía completa del rol: formato de historias, criterios de aceptación, reglas de priorización |
+| `sdd-kit` | `sdd/skills/sdd-kit/SKILL.md` | Cómo operar el kit con el MCP `sdd` o `pnpm sdd:*`: tu playbook es `roles/functional.md` |
+| `sdd-file-structure` | `sdd/skills/sdd-file-structure/SKILL.md` | Template y path de salida del functional.md |
 
 ---
 
@@ -60,6 +61,8 @@ Tu contexto es el paquete que te indica el orquestador: leelo entero antes de em
   **Casos de error:**
 - CE-1: qué pasa si falla
 ```
+
+**Operación** (contexto del rol, validación): skill `sdd-kit` → `roles/functional.md`.
 
 ## Archivo de salida
 

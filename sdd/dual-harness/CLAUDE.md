@@ -31,6 +31,8 @@ seas un subagente con el paquete o el brief de tu unidad: ese es tu contexto, no
   adversarial. Ningún subagente va en máximo sin esa justificación.
 - **Contexto mínimo:** si existe `graphify-out/graph.json`, consultalo antes de grep/lecturas a
   ciegas; no releas lo ya establecido en la sesión ni narres opciones que no vas a seguir.
+- **Operar el kit:** el repo usa el kit SDD (`sdd/`). Operalo con el MCP `sdd` (`sdd_status` primero)
+  o con `pnpm sdd:*`; playbooks por situación y por rol en la skill `sdd-kit`.
 
 ## ① REGLA UNO — la unidad SDD de la sesión, visible y atada (INVIOLABLE, antes de trabajarla)
 

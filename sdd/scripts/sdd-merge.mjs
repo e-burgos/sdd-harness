@@ -9,7 +9,7 @@ const SCRIPT = fileURLToPath(import.meta.url);
 const SDD = resolve(SCRIPT, '..', '..');
 const REPO = resolve(SDD, '..');
 
-const USAGE = `Usage: node sdd/scripts/sdd-merge.mjs install [--quiet]
+const USAGE = `Usage: node sdd/scripts/sdd-merge.mjs [install] [--quiet]
        node sdd/scripts/sdd-merge.mjs status [--json]
        node sdd/scripts/sdd-merge.mjs driver json|constitution|generated <O> <A> <B> [<P>]
 
@@ -187,7 +187,7 @@ function main(argv) {
     return 0;
   }
   const [command, ...rest] = argv;
-  if (!command) return usageError('a command is required');
+  if (!command || command === '--quiet') return runInstall(argv.includes('--quiet'));
   if (command === 'driver') return runDriver(rest[0], rest.slice(1));
   if (command === 'install') return runInstall(rest.includes('--quiet'));
   if (command === 'status') return runStatus(rest.includes('--json'));

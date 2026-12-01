@@ -184,12 +184,12 @@ describe.skipIf(process.platform === 'win32')('sdd-merge.mjs (integration)', () 
     expect(mergeScript(dir, 'install').status).toBe(0);
   });
 
-  it('el uso: --help sale 0, sin comando o comando desconocido sale 2', async () => {
+  it('el uso: --help sale 0, sin comando instala, comando desconocido sale 2', async () => {
     const repo = await makeRepo();
     const help = mergeScript(repo, '--help');
     expect(help.status).toBe(0);
     expect(help.output).toContain('Usage:');
-    expect(mergeScript(repo).status).toBe(2);
+    expect(mergeScript(repo).status).toBe(0);
     expect(mergeScript(repo, 'nope').status).toBe(2);
     expect(mergeScript(repo, 'driver', 'json').status).toBe(2);
   });

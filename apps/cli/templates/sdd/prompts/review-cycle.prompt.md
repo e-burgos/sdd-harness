@@ -3,7 +3,8 @@
 > **Regla cero (bloque `regla-cero` de los arneses):** antes de actuar escribí `Regla cero → tier · modelo · esfuerzo`
 > y mantené el contexto mínimo.
 
-> Para uso en cualquier monorepo que implemente SDD
+> Para uso en cualquier monorepo que implemente SDD. Recetas de cada comando (MCP `sdd` o `pnpm sdd:*`):
+> skill `sdd-kit` → `playbooks/cerrar-ciclo-o-fix.md` y `roles/reviewer.md`.
 
 ## Cómo usarlo
 

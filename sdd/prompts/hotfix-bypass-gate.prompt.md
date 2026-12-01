@@ -27,12 +27,12 @@ El FIX GATE exige: **justificación + registro + documentación**.
 
 ## Palabras clave activadoras
 
-| Prefijo         | Cuándo usarlo                                               | Severidad esperada  |
-| --------------- | ----------------------------------------------------------- | ------------------- |
-| `[HOTFIX]`      | Producción bloqueada, regresión crítica, dato corrupto      | `critical` / `high` |
-| `[BUGFIX]`      | Error confirmado en desarrollo o testing, no bloquea prod   | `medium` / `low`    |
-| `[FIX]`         | Alias genérico — el orquestador pedirá clasificar           | cualquiera          |
-| `[IMPROVEMENT]` | Mejora menor (UX, wording, performance puntual) out-of-spec | `low`               |
+| Prefijo | Cuándo usarlo | Severidad esperada |
+| --- | --- | --- |
+| `[HOTFIX]` | Producción bloqueada, regresión crítica, dato corrupto | `critical` / `high` |
+| `[BUGFIX]` | Error confirmado en desarrollo o testing, no bloquea prod | `medium` / `low` |
+| `[FIX]` | Alias genérico — el orquestador pedirá clasificar | cualquiera |
+| `[IMPROVEMENT]` | Mejora menor (UX, wording, performance puntual) out-of-spec | `low` |
 
 > ⚠️ **Abuso del FIX GATE:** Si un `[IMPROVEMENT]` o `[BUGFIX]` implica más de 3 archivos modificados o un cambio de contrato de API, el orquestador DEBE rechazarlo y redirigir al flujo SDD normal.
 
@@ -103,9 +103,9 @@ Si alguna condición falla:
 
 ### PASO 5 — Registrar en sdd/fixes.json
 
-> **Atajo:** `pnpm sdd:fix <spec-id|-> "<título>" --type <TIPO> --severity <nivel>` hace los pasos 5 y 6
-> y la atadura del paso 7 en uno (todos los campos del schema, plantilla mínima, `SDD-BIND`).
-> Al resolver: `pnpm sdd:fix close <FIX-id> --files … --tokens … --model … --effort … --agent …`.
+> **Atajo:** el comando de fixes del kit hace los pasos 5 y 6 y la atadura del paso 7 en uno (todos
+> los campos del schema, plantilla mínima, `SDD-BIND`) y, al resolver, cierra el fix con su `usage`.
+> Recetas con MCP y con `pnpm`: skill `sdd-kit` → `playbooks/fix-sobre-spec-cerrada.md`.
 > Lo que sigue es el detalle de lo que el comando escribe.
 
 Crear una nueva entrada en el array `fixes` de `sdd/fixes.json` con todos los campos completados.  
@@ -225,11 +225,11 @@ ciclo sobre ese subproyecto, o el Reviewer si se acumulan ≥5 fragmentos.
 
 ## Matriz de severidad vs tipo permitido
 
-| Tipo            | critical | high | medium          | low |
-| --------------- | -------- | ---- | --------------- | --- |
-| `[HOTFIX]`      | ✅       | ✅   | ⚠️ degradar     | ❌  |
-| `[BUGFIX]`      | ⚠️ subir | ✅   | ✅              | ✅  |
-| `[IMPROVEMENT]` | ❌       | ❌   | ⚠️ reconsiderar | ✅  |
+| Tipo | critical | high | medium | low |
+| --- | --- | --- | --- | --- |
+| `[HOTFIX]` | ✅ | ✅ | ⚠️ degradar | ❌ |
+| `[BUGFIX]` | ⚠️ subir | ✅ | ✅ | ✅ |
+| `[IMPROVEMENT]` | ❌ | ❌ | ⚠️ reconsiderar | ✅ |
 
 ---
 

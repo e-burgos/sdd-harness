@@ -10,10 +10,11 @@ model: opus
 
 > Leer antes de iniciar la revisión del ciclo.
 
-| Skill                | Path                                     | Propósito                                                                                          |
-| -------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `sdd-reviewer`       | `sdd/skills/sdd-reviewer/SKILL.md`       | Guía completa del rol: criterios de aprobación, checklist de cierre, formato del reviewer_report   |
-| `sdd-data-schemas`   | `sdd/skills/sdd-data-schemas/SKILL.md`   | Schema de todos los JSONs de estado — fuente de máquina en `sdd/schemas/*.schema.json`             |
+| Skill | Path | Propósito |
+| --- | --- | --- |
+| `sdd-reviewer` | `sdd/skills/sdd-reviewer/SKILL.md` | Guía completa del rol: criterios de aprobación, checklist de cierre, formato del reviewer_report |
+| `sdd-kit` | `sdd/skills/sdd-kit/SKILL.md` | Cómo operar el kit con el MCP `sdd` o `pnpm sdd:*`: tu playbook es `roles/reviewer.md` |
+| `sdd-data-schemas` | `sdd/skills/sdd-data-schemas/SKILL.md` | Schema de todos los JSONs de estado — fuente de máquina en `sdd/schemas/*.schema.json` |
 | `sdd-file-structure` | `sdd/skills/sdd-file-structure/SKILL.md` | Estructura esperada del ciclo y convenciones de artifacts/ para validar que el ciclo está completo |
 
 ---
@@ -32,15 +33,17 @@ Tu contexto es el paquete que te indica el orquestador: leelo entero antes de em
 
 ## ⛔ VALIDATION GATE — bloquea la aprobación
 
-**El Reviewer NO puede aprobar un ciclo ni escribir `status: "completed"` con `pnpm sdd:validate` en rojo.**
+**El Reviewer NO puede aprobar un ciclo ni escribir `status: "completed"` con la validación de registros (`sdd:validate --closing`) en rojo.**
 
-1. Correr `pnpm sdd:validate` como PRIMER paso de la revisión (si falla, los registros del ciclo
+1. Validar como PRIMER paso de la revisión (si falla, los registros del ciclo
    están mal estructurados → devolver al implementador)
-2. Correrlo de nuevo como ÚLTIMO paso, después de todas las actualizaciones de cierre
+2. Validar de nuevo como ÚLTIMO paso, después de todas las actualizaciones de cierre
 3. Registrar el resultado en `reviewer_report.tests` con la clave `"sdd:validate"` (ej: `"OK — 23 files valid"`)
-4. **Verificación de código:** por cada app del ciclo, `pnpm sdd:verify <app> full --reuse`; los
+4. **Verificación de código:** por cada app del ciclo, la verificación `full` reutilizable; los
    resultados viven en `cycle-[XX]/artifacts/verify/*.json`. Código 3 (sin entrada en
    `sdd/verify.json`) ⇒ verificá con los comandos del subproyecto, como antes
+
+**Operación** (contexto del rol, validación, verify, reservas, PR): skill `sdd-kit` → `roles/reviewer.md`.
 
 > El mismo comando corre en CI (`.github/workflows/sdd-validate.yml`): un cierre en rojo rompe el pipeline del PR.
 
@@ -67,20 +70,22 @@ Tu contexto es el paquete que te indica el orquestador: leelo entero antes de em
      es un cierre válido, **no un pendiente**: anotá el motivo en `reviewer_report.notes` y llevá
      la cuenta a `metrics.tasks_skipped`. El ciclo cierra cuando
      `tasks_completed + tasks_skipped == tasks_total` — nunca marques `done` una task que no se
-     hizo para hacer pasar el gate. Después regenerar el índice (`pnpm sdd:rebuild-tasks-index`)
-     y validar todo (`pnpm sdd:validate` debe quedar en verde)
+     hizo para hacer pasar el gate. Después regenerar el índice de tasks
+     y validar todo (debe quedar en verde)
   7. Actualizar `sdd/specs/index.json`: si era el último ciclo de la spec → `status: "completed"` + `completed_at`
   8. Revisar `sdd/fixes.json`: fixes del ciclo con `status: "implemented"` → marcarlos `"validated"` o `"absorbed"`
+     (un fix propio aún abierto se cierra con `sdd:fix close`). Si la spec queda completa, soltar sus
+     reservas de ids (`sdd:reserve prune`)
   9. **ESCRIBIR el fragmento aditivo de contexto del subproyecto afectado** (ver sección “Actualización de contexto”)
-  10. **PR del ciclo** (si el repo está en GitHub y trabaja con rama por ciclo): `pnpm sdd:pr <spec-id> cycle-[XX]`
-     muestra el plan (rama, base, título y cuerpo desde `cycle.json`); **mostráselo al dev y pedí su
-     confirmación** antes de `pnpm sdd:pr <spec-id> cycle-[XX] --yes`, que pushea la rama y abre el PR.
-  10. **MEMORIA GATE (`rules/sdd-context.md`):** si el ciclo dejó una lección real (supuesto
+  10. **PR del ciclo** (si el repo está en GitHub y trabaja con rama por ciclo): `sdd:pr` muestra el
+     plan (rama, base, título y cuerpo desde `cycle.json`); **mostráselo al dev y pedí su
+     confirmación** antes de abrirlo con `--yes`, que pushea la rama y abre el PR.
+  11. **MEMORIA GATE (`rules/sdd-context.md`):** si el ciclo dejó una lección real (supuesto
       que falló, descubrimiento costoso, gasto de tokens evitable), escribir la entrada episódica
       `sdd/memory/journal/YYYY-MM-DD-[spec-id]-cycle-[XX].md` (qué pasó / lección / costo evitable).
       Sin lección real no se escribe nada — el filtro anti-ruido es parte del gate. `lessons.md`
       NUNCA se edita al cierre: lo destila el orquestador al iniciar el próximo ciclo
-  11. **TELEMETRÍA GATE** (ver sección abajo): registrar `metrics.usage` en `cycle.json` con
+  12. **TELEMETRÍA GATE** (ver sección abajo): registrar `metrics.usage` en `cycle.json` con
       proveedor/modelo declarado. Un ciclo no se cierra sin este registro
 
 ---
@@ -131,13 +136,13 @@ de ahí, nunca se llena aparte:
 
 ### De dónde sale el número, por arnés
 
-| Arnés            | Fuente                                              | `source`                    | `approx` |
-| ---------------- | --------------------------------------------------- | ---------------------------- | -------- |
-| **Claude Code**  | notificación de cierre de subagente (`Agent`)       | `agent-usage-notification`  | `false`  |
-| **Claude Code**  | reporte de uso de la sesión (pedírselo al dev)      | `session-report`             | `false`  |
-| **Gemini CLI**   | `/stats` — lo corre el dev, vos no podés invocarlo  | `stats-command`              | `false`  |
-| **GitHub Copilot** | no expone contador → estimación declarada          | `declared-estimate`          | `true`   |
-| **Antigravity**  | no expone contador → estimación declarada           | `declared-estimate`          | `true`   |
+| Arnés | Fuente | `source` | `approx` |
+| --- | --- | --- | --- |
+| **Claude Code** | notificación de cierre de subagente (`Agent`) | `agent-usage-notification` | `false` |
+| **Claude Code** | reporte de uso de la sesión (pedírselo al dev) | `session-report` | `false` |
+| **Gemini CLI** | `/stats` — lo corre el dev, vos no podés invocarlo | `stats-command` | `false` |
+| **GitHub Copilot** | no expone contador → estimación declarada | `declared-estimate` | `true` |
+| **Antigravity** | no expone contador → estimación declarada | `declared-estimate` | `true` |
 
 > Antigravity corre modelos Gemini: registra bajo `gemini/*`, no bajo una clave propia.
 
@@ -157,12 +162,12 @@ número preciso y presentarlo como medido** (`approx` en `false` sin contador de
 La telemetría **no se reconstruye al final**: se registra al cerrar cada unidad de trabajo, en
 `by_agent`. Cuando llegás al cierre, la mayor parte de las entradas ya están escritas.
 
-| Unidad     | Dónde                                          | Quién lo escribe                          | Cuándo                   |
-| ---------- | ----------------------------------------------- | ------------------------------------------ | ------------------------- |
-| task       | `tasks.json` → `usage` (+`provider_model`)      | el implementador (u orquestador si captura la notificación) | al cerrar la task |
-| documento  | `cycle.json` → `metrics.usage.by_agent[]`       | functional / planner / architect          | al terminar su documento |
-| fix        | `sdd/fixes.json` → `usage`                      | quien resuelve el fix                     | al resolverlo             |
-| ciclo      | `cycle.json` → `metrics.usage` (`by_agent`, `by_tier`, sumas) | **vos, cerrando**            | al cerrar el ciclo        |
+| Unidad | Dónde | Quién lo escribe | Cuándo |
+| --- | --- | --- | --- |
+| task | `tasks.json` → `usage` (+`provider_model`) | el implementador (u orquestador si captura la notificación) | al cerrar la task |
+| documento | `cycle.json` → `metrics.usage.by_agent[]` | functional / planner / architect | al terminar su documento |
+| fix | `sdd/fixes.json` → `usage` | quien resuelve el fix | al resolverlo |
+| ciclo | `cycle.json` → `metrics.usage` (`by_agent`, `by_tier`, sumas) | **vos, cerrando** | al cerrar el ciclo |
 
 **Cerrar = verificar `by_agent` completo, agregar tu propia entrada, derivar `by_tier`
 agrupando por `provider_model`, y solo entonces sumar `tokens_in`/`tokens_out` de nivel

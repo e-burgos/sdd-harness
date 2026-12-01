@@ -45,3 +45,5 @@ Reglas mínimas no negociables:
 9. **tucu-ui (opcional)**: si `sdd/integrations/skills/tucu-ui-design/` está enlazada en `.github/skills`, usala para UI React/Next. Prender o apagar la integración (`pnpm sdd:tucu -- --status | --enable | --disable`) es decisión del dev: no la cambies por tu cuenta.
 10. Según la situación, leer `sdd/dual-harness/rules/sdd-execution.md` (ejecutar un ciclo),
     `sdd-context.md` (cerrar), `sdd-tools.md` (graphify, rtk, mod) o `sdd-workspace.md` (workspace/Nx).
+11. **Operar el kit**: con el MCP `sdd` (`sdd_status` primero) o con `pnpm sdd:*`; playbooks por
+    situación y por rol en la skill `sdd-kit` (`sdd/skills/sdd-kit/SKILL.md`).

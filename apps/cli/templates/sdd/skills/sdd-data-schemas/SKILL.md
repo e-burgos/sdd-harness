@@ -442,7 +442,7 @@ Opcional en TaskEntry: `refs` — lista de `<documento>#<id>` (`architect#D-04`)
 | `status`           | `pending` al crear; `in-progress`/`done` durante la implementación. `skipped` = **resuelta / no aplica** (requisito caído, trabajo absorbido por otra task, alcance movido): es un cierre válido, no un pendiente. | sdd-implementor-\* |
 | `files`            | Lista todos los archivos creados o modificados. Completar al terminar la task.                                      | sdd-implementor-\* |
 | `usage`            | Telemetría de la task: tokens + `provider_model` (`proveedor/modelo`) + `agent` + `recorded_at`. Sin contador → estimación con `approx: true`. Ver §8.1. | sdd-implementor-\* |
-| Marcar como done   | Cambiar `status: "done"`, completar `files[]` y correr `pnpm sdd:rebuild-tasks-index`                               | sdd-implementor-\* |
+| Marcar como done   | No se edita a mano: `sdd:task … done` escribe `status`, `files[]` y `usage`, regenera el índice y valida (skill `sdd-kit` → `playbooks/cerrar-task.md`) | sdd-orchestrator   |
 
 ### Escala de Story Points recomendada
 

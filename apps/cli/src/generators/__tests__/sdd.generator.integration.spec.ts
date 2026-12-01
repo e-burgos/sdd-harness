@@ -155,6 +155,16 @@ describe.skipIf(process.platform === 'win32')(
       );
     });
 
+    it('setup-agents expone la skill sdd-kit con sus playbooks a Claude Code, Copilot y Gemini/Antigravity/Codex', () => {
+      for (const surface of ['.claude/skills', '.github/skills', '.agents/skills']) {
+        expect(fs.existsSync(resolve(ws, surface, 'sdd-kit/SKILL.md')), surface).toBe(true);
+        expect(fs.existsSync(resolve(ws, surface, 'sdd-kit/playbooks/abrir-ciclo.md')), surface).toBe(true);
+        expect(fs.existsSync(resolve(ws, surface, 'sdd-kit/roles/orchestrator.md')), surface).toBe(true);
+      }
+      expect(fs.lstatSync(resolve(ws, '.github/skills/sdd-kit')).isSymbolicLink()).toBe(true);
+      expect(fs.lstatSync(resolve(ws, '.agents/skills/sdd-kit')).isSymbolicLink()).toBe(true);
+    });
+
     it('rtk queda operativo por defecto: hooks en Claude Code y Gemini CLI + sdd/tools.json', async () => {
       const claude = await fs.readJSON(resolve(ws, '.claude/settings.json'));
       const bash = claude.hooks.PreToolUse.find((entry: { matcher: string }) => entry.matcher === 'Bash');

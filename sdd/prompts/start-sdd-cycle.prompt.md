@@ -4,7 +4,8 @@
 > y mantené el contexto mínimo.
 
 > Para uso en cualquier repo que implemente SDD. Fuente canónica de los gates:
-> `sdd/dual-harness/rules/sdd-gates.md`.
+> `sdd/dual-harness/rules/sdd-gates.md`. Recetas de cada comando (MCP `sdd` o `pnpm sdd:*`): skill
+> `sdd-kit` → `playbooks/abrir-ciclo.md` y `roles/orchestrator.md`.
 
 ## ⛔ SPEC GATE A — apertura de ciclo (antes de invocar cualquier agente)
 
@@ -21,11 +22,11 @@ sugiere el próximo ciclo y el flow.
 
 ## Flow del ciclo (se decide UNA vez, al abrir)
 
-| Flow      | Cuándo                                                                            | Documentos en `cycle-[XX]/` (además de `cycle.json` + `tasks.json`) |
-| --------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| `full`    | `profile: team` (default) · prefijo `[FULL]` · contratos que otro subproyecto consume | `brief.yaml`, `functional.md`, `planner.md`, `architect.md`         |
-| `reduced` | Refactor estructural sin historias                                               | `brief.yaml`                                                         |
-| `lite`    | `profile: solo` · prefijo `[LITE]` — **un solo actor**                            | `plan.md`                                                            |
+| Flow | Cuándo | Documentos en `cycle-[XX]/` (además de `cycle.json` + `tasks.json`) |
+| --- | --- | --- |
+| `full` | `profile: team` (default) · prefijo `[FULL]` · contratos que otro subproyecto consume | `brief.yaml`, `functional.md`, `planner.md`, `architect.md` |
+| `reduced` | Refactor estructural sin historias | `brief.yaml` |
+| `lite` | `profile: solo` · prefijo `[LITE]` — **un solo actor** | `plan.md` |
 
 El flow queda escrito en `cycle.json → flow` y `tasks.json → flow`. Cualquier documento de
 apoyo (diagramas, exploración) va en `cycle-[XX]/artifacts/` referenciado en
@@ -70,9 +71,9 @@ Pasos en orden (solo con el GATE A en APPROVED):
         `agent-usage-notification` de cada uno (exacta, approx: false, split 85/15) y volcarla
         en by_agent si el propio subagente no la registró.
 6. sdd-implementor-back → un agente por bloque (`batches`; sin `batches`, task por task), las
-        tasks de a una en la misma conversación. El orquestador cierra cada task con
-        `pnpm sdd:task … done` (con su `usage`) — sin `usage` la task NO está cerrada.
-        Antes de cada despacho: `pnpm sdd:pack <spec> cycle-[XX] <rol> B-NN` y pasá la ruta del paquete.
+        tasks de a una en la misma conversación. El orquestador cierra cada task con el cierre de
+        task del kit (con su `usage`) — sin `usage` la task NO está cerrada. Antes de cada
+        despacho arma el paquete del rol y pasa su ruta (`sdd-kit` → `roles/orchestrator.md`).
 7. sdd-implementor-front → igual (solo si hay frontend). Misma condición.
 8. sdd-reviewer → review-cycle.prompt.md: validate, telemetría consolidada (by_agent +
         by_tier derivado + suma), cycle.json "completed" con reviewer_report, JSONs de estado.
