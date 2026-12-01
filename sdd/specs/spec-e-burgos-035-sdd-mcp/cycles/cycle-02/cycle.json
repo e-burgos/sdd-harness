@@ -1,0 +1,31 @@
+{
+  "$schema": "../../../../schemas/cycle.schema.json",
+  "cycle": 2,
+  "module": "sdd-mcp",
+  "spec": "spec-e-burgos-035-sdd-mcp",
+  "apps": [
+    "apps/cli"
+  ],
+  "phase": "machine-install-and-check",
+  "flow": "full",
+  "objectives": [
+    "MCP sdd siempre disponible: instalación de máquina preguntada una vez, registro de usuario por arnés, registro de proyectos, chequeo y reparación automáticos y harness mcp (US-1, US-3, US-4)"
+  ],
+  "status": "in-progress",
+  "started_at": "2026-12-01",
+  "completed_at": null,
+  "documents": {
+    "brief": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-02/brief.yaml",
+    "functional": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-02/functional.md",
+    "planner": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-02/planner.md",
+    "architect": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-02/architect.md",
+    "tasks": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-02/tasks.json"
+  },
+  "artifacts": [],
+  "metrics": null,
+  "tables_created": [],
+  "endpoints_implemented": [],
+  "components_created": [],
+  "issues_found": [],
+  "reviewer_report": null
+}

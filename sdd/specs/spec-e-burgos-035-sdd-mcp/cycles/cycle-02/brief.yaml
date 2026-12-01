@@ -1,0 +1,30 @@
+# sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-02/brief.yaml
+# Generado por: sdd-orchestrator (solo, flow full)
+# Al: iniciar el ciclo
+
+cycle: 2
+module: sdd-mcp
+phase: machine-install-and-check
+flow: full
+date: 2026-12-01
+estimated_weeks: 1
+app_context: sdd/context/apps/cli/context_prompt.md
+
+objective: |
+  El MCP sdd queda siempre disponible en la máquina: instalación en ~/.sdd-harness (preguntada una vez), registro a
+  nivel usuario en los arneses presentes, registro de proyectos, y un chequeo que corre solo (setup-agents, hook de
+  la regla cero, sdd:validate) e instala, repara o avisa. La CLI suma `harness mcp` para hacerlo desde cualquier lugar.
+
+scope:
+  - US-3 siempre disponible (instalación de máquina, chequeo y reparación)
+  - US-4 varios proyectos (registro ~/.sdd-harness/projects.json)
+  - US-1 parte de estado (línea del hook de la regla cero)
+
+out_of_scope:
+  - Skill sdd-kit, agentes y línea fija de la regla cero (cycle-03)
+  - Studio (cycle-04)
+  - Exponer el MCP por red (fase 2, fuera de esta spec)
+
+decisions_from_dev:
+  - "2026-12-01: registro a nivel usuario preguntado una vez por máquina; sin TTY solo proyecto; pnpm sdd:mcp --install explícito"
+  - "2026-12-01: el kit verifica si el MCP está disponible y, si no, lo instala o intenta conectarse"
