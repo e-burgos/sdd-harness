@@ -529,6 +529,22 @@
       "depends_on": [
         "spec-e-burgos-033-parallel-merge-reservations"
       ]
+    },
+    {
+      "id": "spec-e-burgos-035-sdd-mcp",
+      "author": "e-burgos",
+      "slug": "sdd-mcp",
+      "folder": "sdd/specs/spec-e-burgos-035-sdd-mcp",
+      "file": "sdd/specs/spec-e-burgos-035-sdd-mcp/spec-e-burgos-035-sdd-mcp.spec.md",
+      "module": "sdd-mcp",
+      "app": "apps/cli",
+      "status": "draft",
+      "title": "MCP sdd y skill sdd-kit: el kit operable y entendido desde cualquier agente",
+      "created_at": "2026-12-01",
+      "completed_at": null,
+      "depends_on": [
+        "spec-e-burgos-034-studio-parallel-kit"
+      ]
     }
   ]
 }
