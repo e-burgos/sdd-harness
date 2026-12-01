@@ -1,0 +1,120 @@
+{
+  "$schema": "../../../../schemas/cycle-tasks.schema.json",
+  "spec": "spec-e-burgos-035-sdd-mcp",
+  "cycle": 3,
+  "module": "sdd-mcp",
+  "apps": [
+    "apps/cli"
+  ],
+  "flow": "full",
+  "user_stories_generated": true,
+  "prerequisites": {
+    "tasks_generated": true
+  },
+  "tasks": [
+    {
+      "id": "TASK-001",
+      "title": "Medición de contexto antes",
+      "user_stories": [
+        "US-5"
+      ],
+      "estimation_hours": 0.5,
+      "story_points": 1,
+      "depends_on": [],
+      "status": "pending",
+      "files": []
+    },
+    {
+      "id": "TASK-002",
+      "title": "Skill sdd-kit: SKILL.md, playbooks de situación y por rol",
+      "user_stories": [
+        "US-1",
+        "US-5"
+      ],
+      "estimation_hours": 1.5,
+      "story_points": 3,
+      "depends_on": [],
+      "status": "pending",
+      "files": []
+    },
+    {
+      "id": "TASK-003",
+      "title": "Agentes, skills de rol, prompts y steward apuntan a su playbook",
+      "user_stories": [
+        "US-5"
+      ],
+      "estimation_hours": 1.5,
+      "story_points": 3,
+      "depends_on": [
+        "TASK-002"
+      ],
+      "status": "pending",
+      "files": []
+    },
+    {
+      "id": "TASK-004",
+      "title": "Línea del MCP y la skill en la regla cero de los núcleos",
+      "user_stories": [
+        "US-1"
+      ],
+      "estimation_hours": 0.5,
+      "story_points": 1,
+      "depends_on": [
+        "TASK-002"
+      ],
+      "status": "pending",
+      "files": []
+    },
+    {
+      "id": "TASK-005",
+      "title": "Test de consistencia, exposición en setup-agents y medición después",
+      "user_stories": [
+        "US-1",
+        "US-5"
+      ],
+      "estimation_hours": 1,
+      "story_points": 2,
+      "depends_on": [
+        "TASK-003",
+        "TASK-004"
+      ],
+      "status": "pending",
+      "files": []
+    }
+  ],
+  "batches": [
+    {
+      "id": "B-01",
+      "app": "apps/cli",
+      "tasks": [
+        "TASK-001",
+        "TASK-002"
+      ],
+      "depends_on": [],
+      "role": "implementor-back"
+    },
+    {
+      "id": "B-02",
+      "app": "apps/cli",
+      "tasks": [
+        "TASK-003",
+        "TASK-004"
+      ],
+      "depends_on": [
+        "B-01"
+      ],
+      "role": "implementor-back"
+    },
+    {
+      "id": "B-03",
+      "app": "apps/cli",
+      "tasks": [
+        "TASK-005"
+      ],
+      "depends_on": [
+        "B-02"
+      ],
+      "role": "implementor-back"
+    }
+  ]
+}
