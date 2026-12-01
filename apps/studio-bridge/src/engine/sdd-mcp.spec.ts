@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { isSddMcpActive, SDD_KIT_LINE, sddMcpServer } from './sdd-mcp';
+import { isSddMcpActive, isSddMcpAnnounced, SDD_KIT_LINE, sddMcpServer } from './sdd-mcp';
 
 const kitCore = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../cli/templates/sdd/dual-harness/CLAUDE.md');
 
@@ -42,6 +42,16 @@ describe('sddMcpServer', () => {
     expect(sddMcpServer(root, { sddMcpEnabled: true })).toBeNull();
     installScript();
     expect(sddMcpServer(root, { sddMcpEnabled: false })).toBeNull();
+  });
+});
+
+describe('isSddMcpAnnounced', () => {
+  it('does not announce the MCP when the sdd server is in disabledMcpServers', () => {
+    installScript();
+    expect(isSddMcpAnnounced(root, {}, [])).toBe(true);
+    expect(isSddMcpAnnounced(root, {}, ['other'])).toBe(true);
+    expect(isSddMcpAnnounced(root, {}, ['sdd'])).toBe(false);
+    expect(isSddMcpAnnounced(root, { sddMcpEnabled: false }, [])).toBe(false);
   });
 });
 

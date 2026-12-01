@@ -23,9 +23,11 @@ const USAGE = `Usage: node sdd/scripts/sdd-merge.mjs [install] [--quiet]
             conflict markers; the same field changed differently on both sides is a conflict.
             tasks.json and catalog.json are generated: ours is kept, then run
             pnpm sdd:rebuild-tasks-index && pnpm sdd:rebuild-catalog
-  status    shows whether each driver is registered and sdd/.gitattributes has its lines.
+            Without node in the PATH git runs, the driver falls back to git merge-file (real markers).
+  status    shows whether each driver is registered with the current command, its script exists,
+            node resolves and sdd/.gitattributes has its lines; ok is true only when all hold.
 
-Exits 0 ok, 1 conflict, 2 usage error.`;
+Exits 0 ok, 1 conflict, 2 usage error or a text merge git merge-file could not do (file left as ours).`;
 
 const DRIVERS = {
   json: { name: 'sdd-json', label: 'SDD registries merged by identity' },
@@ -68,10 +70,22 @@ function parseJson(text) {
   }
 }
 
+const TEXT_MERGE_LABELS = ['-L', 'ours', '-L', 'base', '-L', 'theirs'];
+const FIRST_ERROR_STATUS = 128;
+const TEXT_MERGE_ERROR_EXIT = 2;
+
+function isTextMergeError(status) {
+  return status === null || status < 0 || status >= FIRST_ERROR_STATUS;
+}
+
 function mergeAsText(ancestor, current, other) {
-  const result = spawnSync('git', ['merge-file', '-L', 'ours', '-L', 'base', '-L', 'theirs', current, ancestor, other], {
+  const result = spawnSync('git', ['merge-file', ...TEXT_MERGE_LABELS, current, ancestor, other], {
     stdio: ['ignore', 'inherit', 'inherit'],
   });
+  if (isTextMergeError(result.status)) {
+    process.stderr.write(`[sdd-merge] ✗ git merge-file failed (${result.status ?? result.error?.message}): ${current} left as ours, resolve it by hand\n`);
+    return TEXT_MERGE_ERROR_EXIT;
+  }
   return result.status === 0 ? 0 : 1;
 }
 
@@ -128,9 +142,36 @@ function repositoryRoot() {
   return git(['rev-parse', '--show-toplevel'], REPO);
 }
 
+function shellQuote(text) {
+  return `'${text.replaceAll("'", `'\\''`)}'`;
+}
+
+function scriptPath(root) {
+  return relative(root, realpathSync(SCRIPT)).split('\\').join('/');
+}
+
 function driverCommand(root, kind) {
-  const script = relative(root, realpathSync(SCRIPT)).split('\\').join('/');
-  return `node ${script} driver ${kind} %O %A %B %P`;
+  const textFallback = `git merge-file ${TEXT_MERGE_LABELS.join(' ')} %A %O %B`;
+  const launch = `node ${shellQuote(scriptPath(root))} driver ${kind} %O %A %B %P`;
+  return `${launch} || { code=$?; [ $code -eq 127 ] || exit $code; ${textFallback}; }`;
+}
+
+function configuredScript(command) {
+  const match = /^node\s+(?:'((?:[^']|'\\'')*)'|(\S+))/.exec(command ?? '');
+  if (!match) return null;
+  return match[1] !== undefined ? match[1].replaceAll(`'\\''`, "'") : match[2];
+}
+
+function nodeResolves() {
+  return !spawnSync('node', ['--version'], { stdio: 'ignore' }).error;
+}
+
+function driverState(root, kind, name) {
+  const command = git(['config', '--local', '--get', `merge.${name}.driver`], root);
+  if (!command) return 'missing';
+  const script = configuredScript(command);
+  if (!script || !existsSync(resolve(root, script))) return 'script missing';
+  return command === driverCommand(root, kind) ? 'ok' : 'outdated';
 }
 
 function configure(root, key, value) {
@@ -158,25 +199,30 @@ function attributeLinesPresent() {
   return ATTRIBUTE_LINES.every((line) => present.includes(line));
 }
 
+function driverStates(root) {
+  return Object.fromEntries(
+    Object.entries(DRIVERS).map(([kind, { name }]) => [name, root ? driverState(root, kind, name) : 'missing']),
+  );
+}
+
 function runStatus(asJson) {
   const root = repositoryRoot();
-  const drivers = Object.fromEntries(
-    Object.values(DRIVERS).map(({ name }) => [
-      name,
-      root ? Boolean(git(['config', '--local', '--get', `merge.${name}.driver`], root)) : false,
-    ]),
-  );
+  const states = driverStates(root);
+  const drivers = Object.fromEntries(Object.entries(states).map(([name, state]) => [name, state === 'ok']));
   const attributes = attributeLinesPresent();
-  const status = { repository: Boolean(root), drivers, attributes };
+  const node = nodeResolves();
+  const ok = Boolean(root) && attributes && node && Object.values(drivers).every(Boolean);
+  const status = { repository: Boolean(root), drivers, states, attributes, node, ok };
   if (asJson) {
     console.log(JSON.stringify(status, null, 2));
     return 0;
   }
   console.log(`[sdd-merge] git repository : ${status.repository ? 'yes' : 'no'}`);
-  for (const [name, registered] of Object.entries(drivers)) {
-    console.log(`[sdd-merge] merge.${name.padEnd(16)}: ${registered ? 'registered' : 'missing'}`);
+  for (const [name, state] of Object.entries(states)) {
+    console.log(`[sdd-merge] merge.${name.padEnd(16)}: ${state === 'ok' ? 'registered' : state}`);
   }
   console.log(`[sdd-merge] sdd/.gitattributes: ${attributes ? 'ok' : 'missing lines'}`);
+  console.log(`[sdd-merge] node in PATH     : ${node ? 'yes' : 'no (drivers fall back to the text merge)'}`);
   if (Object.values(drivers).includes(false) && root) console.log('[sdd-merge] run: pnpm sdd:merge-drivers');
   return 0;
 }

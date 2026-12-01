@@ -22,6 +22,7 @@ import {
   recordProject,
   removeServer,
   setDecision,
+  withMachineLock,
 } from './lib/mcp-machine.mjs';
 import { makeContext, registerUser, unregisterUser, userStates } from './lib/mcp-user-harness.mjs';
 
@@ -37,13 +38,14 @@ const USAGE = `Usage: pnpm sdd:mcp [--project] [--repair] [--quiet]
        pnpm sdd:mcp --install | --uninstall | --decision accepted|declined
 
   Registers (or removes) the "sdd" MCP server of the kit in this repo: .mcp.json (Claude Code),
-  .vscode/mcp.json (Copilot) and .gemini/settings.json (Gemini CLI, Antigravity), all with
-  \`node sdd/scripts/sdd-mcp.mjs\`. Idempotent; other entries and an own "sdd" entry are never touched.
+  .vscode/mcp.json (Copilot), .gemini/settings.json (Gemini CLI) and .agents/mcp_config.json (Antigravity),
+  all with \`node sdd/scripts/sdd-mcp.mjs\`. Idempotent; other entries and an own "sdd" entry are never touched.
   The switch is sdd/tools.json -> sdd_mcp.enabled (missing means on).
 
   The machine install makes the kit available from any folder: it copies the server to
   ~/.sdd-harness/mcp/server/ (SDD_HARNESS_HOME overrides the folder) and registers "sdd" at user level in
-  Claude Code (claude mcp add --scope user), Gemini CLI / Antigravity (~/.gemini/settings.json), VS Code
+  Claude Code (claude mcp add --scope user), Gemini CLI (~/.gemini/settings.json), Antigravity
+  (~/.gemini/config/mcp_config.json), VS Code
   (user mcp.json) and Codex CLI (~/.codex/config.toml) - only in the ones present (SDD_USER_HOME overrides ~).
 
   --project   register or remove according to the switch (default; what setup:agents runs, never fails)
@@ -154,8 +156,7 @@ function reportUser(results, quiet) {
   }
 }
 
-function installMachine(quiet) {
-  const home = machineHome();
+function installMachine(home, quiet) {
   const server = installServer(SCRIPTS_DIR, { home, kitVersion: values['--kit-version'] ?? null });
   if (server.action !== 'kept' || !quiet) say(`mcp machine: server ${server.action} (v${server.version}, ${machinePaths(home).server})`);
   reportUser(registerUser(makeContext()), quiet);
@@ -163,21 +164,38 @@ function installMachine(quiet) {
 }
 
 function runInstall(quiet) {
-  setDecision(machineHome(), 'accepted');
-  installMachine(quiet);
+  const home = machineHome();
+  withMachineLock(home, () => {
+    setDecision(home, 'accepted');
+    installMachine(home, quiet);
+  });
+}
+
+function uninstallMachine(home, quiet) {
+  const results = unregisterUser(makeContext());
+  reportUser(results, quiet);
+  setDecision(home, 'declined');
+  if (results.some((item) => item.keepsServer)) {
+    warnLine(`server kept at ${machinePaths(home).server}: the Claude Code user entry could not be removed; decision declined — run pnpm sdd:mcp --uninstall again`);
+    return;
+  }
+  const removed = removeServer(home);
+  if (removed || !quiet) say(`mcp machine: server ${removed ? 'removed' : 'was not installed'}; decision declined`);
 }
 
 function runUninstall(quiet) {
   const home = machineHome();
-  reportUser(unregisterUser(makeContext()), quiet);
-  const removed = removeServer(home);
-  setDecision(home, 'declined');
-  if (removed || !quiet) say(`mcp machine: server ${removed ? 'removed' : 'was not installed'}; decision declined`);
+  withMachineLock(home, () => uninstallMachine(home, quiet));
+}
+
+function repairAccepted(home, quiet) {
+  if (readMachineConfig(home).decision === 'accepted') installMachine(home, quiet);
 }
 
 function runRepair(quiet) {
-  const { decision } = readMachineConfig(machineHome());
-  if (decision === 'accepted') installMachine(quiet);
+  const home = machineHome();
+  const { decision } = readMachineConfig(home);
+  if (decision === 'accepted') withMachineLock(home, () => repairAccepted(home, quiet));
   else if (!quiet) say(`mcp machine: decision ${decision ?? 'not taken yet'} - nothing to repair${decision === null ? ' (pnpm sdd:mcp --install)' : ''}`);
 }
 

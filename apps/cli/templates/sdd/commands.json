@@ -114,6 +114,7 @@
       ],
       "description": "Closes a cycle task: status, affected files and usage (tokens, model, effort, agent), then rebuilds the index and validates.",
       "writes": true,
+      "inline_flags": true,
       "binds": false,
       "output": "text",
       "timeout_seconds": 600,
@@ -159,7 +160,7 @@
           "name": "commit",
           "kind": "flag",
           "type": "array",
-          "description": "commit shas whose files are recorded",
+          "description": "commits whose files are recorded",
           "join": ",",
           "items": {
             "type": "string",
@@ -171,14 +172,14 @@
           "name": "tokens",
           "kind": "flag",
           "type": "integer",
-          "description": "total tokens of the unit",
+          "description": "total tokens",
           "minimum": 0
         },
         {
           "name": "tokens_in",
           "kind": "flag",
           "type": "integer",
-          "description": "input tokens (goes with tokens_out)",
+          "description": "input tokens",
           "flag": "tokens-in",
           "minimum": 0
         },
@@ -186,7 +187,7 @@
           "name": "tokens_out",
           "kind": "flag",
           "type": "integer",
-          "description": "output tokens (goes with tokens_in)",
+          "description": "output tokens",
           "flag": "tokens-out",
           "minimum": 0
         },
@@ -194,7 +195,7 @@
           "name": "model",
           "kind": "flag",
           "type": "string",
-          "description": "haiku|sonnet|opus|fable or <claude|gemini|copilot>/<model>",
+          "description": "model alias or provider/model",
           "required": true,
           "pattern": "^(haiku|sonnet|opus|fable|(claude|gemini|copilot)/[a-z0-9][a-z0-9.-]*)$",
           "maxLength": 80
@@ -231,7 +232,7 @@
           "name": "source",
           "kind": "flag",
           "type": "string",
-          "description": "where the token count comes from",
+          "description": "origin of the token count",
           "enum": [
             "session-report",
             "stats-command",
@@ -244,7 +245,7 @@
           "name": "approx",
           "kind": "switch",
           "type": "boolean",
-          "description": "the token count is an estimate (required with declared-estimate)"
+          "description": "token count is an estimate (needed with declared-estimate)"
         },
         {
           "name": "duration",
@@ -293,6 +294,7 @@
       "script": "sdd-fix.mjs",
       "description": "Opens a fix on a spec (open or closed) or repo-level (spec \"-\"): writes the fix in sdd/fixes.json and its document, and binds the session.",
       "writes": true,
+      "inline_flags": true,
       "binds": true,
       "output": "json",
       "args": [
@@ -311,6 +313,7 @@
           "type": "string",
           "required": true,
           "description": "short title of the fix",
+          "pattern": "^[^\\r\\n]*$",
           "maxLength": 120
         },
         {
@@ -386,6 +389,7 @@
       ],
       "description": "Closes an open fix: records usage, resolved_at and affected files, sets it implemented and validates.",
       "writes": true,
+      "inline_flags": true,
       "binds": false,
       "output": "json",
       "timeout_seconds": 600,
@@ -414,7 +418,7 @@
           "name": "commit",
           "kind": "flag",
           "type": "array",
-          "description": "commit shas whose files are recorded",
+          "description": "commits whose files are recorded",
           "join": ",",
           "items": {
             "type": "string",
@@ -426,14 +430,14 @@
           "name": "tokens",
           "kind": "flag",
           "type": "integer",
-          "description": "total tokens of the unit",
+          "description": "total tokens",
           "minimum": 0
         },
         {
           "name": "tokens_in",
           "kind": "flag",
           "type": "integer",
-          "description": "input tokens (goes with tokens_out)",
+          "description": "input tokens",
           "flag": "tokens-in",
           "minimum": 0
         },
@@ -441,7 +445,7 @@
           "name": "tokens_out",
           "kind": "flag",
           "type": "integer",
-          "description": "output tokens (goes with tokens_in)",
+          "description": "output tokens",
           "flag": "tokens-out",
           "minimum": 0
         },
@@ -449,7 +453,7 @@
           "name": "model",
           "kind": "flag",
           "type": "string",
-          "description": "haiku|sonnet|opus|fable or <claude|gemini|copilot>/<model>",
+          "description": "model alias or provider/model",
           "required": true,
           "pattern": "^(haiku|sonnet|opus|fable|(claude|gemini|copilot)/[a-z0-9][a-z0-9.-]*)$",
           "maxLength": 80
@@ -486,7 +490,7 @@
           "name": "source",
           "kind": "flag",
           "type": "string",
-          "description": "where the token count comes from",
+          "description": "origin of the token count",
           "enum": [
             "session-report",
             "stats-command",
@@ -499,7 +503,7 @@
           "name": "approx",
           "kind": "switch",
           "type": "boolean",
-          "description": "the token count is an estimate (required with declared-estimate)"
+          "description": "token count is an estimate (needed with declared-estimate)"
         },
         {
           "name": "duration",
@@ -523,6 +527,7 @@
       "script": "sdd-reserve.mjs",
       "description": "Reserves consecutive endpoint ids, component ids and/or the next migration prefix for a spec so parallel specs never collide.",
       "writes": true,
+      "inline_flags": true,
       "binds": false,
       "output": "json",
       "args": [
@@ -576,6 +581,8 @@
       ],
       "description": "Drops the reservations of a spec (all its apps, or only one).",
       "writes": true,
+      "destructive": true,
+      "inline_flags": true,
       "binds": false,
       "output": "json",
       "args": [
@@ -607,6 +614,7 @@
       ],
       "description": "Drops the reservations of completed or cancelled specs and of specs missing from specs/index.json.",
       "writes": true,
+      "destructive": true,
       "binds": false,
       "output": "json",
       "args": []
@@ -648,6 +656,7 @@
       "script": "sdd-verify.mjs",
       "description": "Runs the quick (per task) or full (per block) verification commands of a subproject from sdd/verify.json.",
       "writes": true,
+      "inline_flags": true,
       "binds": false,
       "output": "json",
       "timeout_seconds": 1800,
@@ -786,6 +795,7 @@
       "script": "sdd-pack.mjs",
       "description": "Builds the context pack of a role for a block or tasks of a cycle (stdout) or the size of every possible pack (stats).",
       "writes": true,
+      "inline_flags": true,
       "binds": false,
       "output": "text",
       "args": [
@@ -852,6 +862,7 @@
       "script": "sdd-release.mjs",
       "description": "Releases the file reservations the SDD sessions take when they edit code, or lists the live ones.",
       "writes": true,
+      "destructive": true,
       "binds": false,
       "output": "json",
       "args": [

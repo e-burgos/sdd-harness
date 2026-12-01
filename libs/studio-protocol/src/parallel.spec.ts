@@ -26,6 +26,23 @@ describe('kit.fix.open', () => {
     expect(ClientCommand.safeParse({ ...open, severity: 'urgent' }).success).toBe(false);
     expect(ClientCommand.safeParse({ ...open, description: 'x'.repeat(2001) }).success).toBe(false);
   });
+  it('rejects a title with line breaks and a spec that could be read as an option', () => {
+    for (const title of ['a\nb', 'a\r\nb', 'a b']) expect(ClientCommand.safeParse({ ...open, title }).success).toBe(false);
+    for (const spec of ['--help', '-', '-x', 'Spec', 'a b']) expect(ClientCommand.safeParse({ ...open, spec }).success).toBe(false);
+    expect(ClientCommand.safeParse({ ...open, spec: 'orders' }).success).toBe(true);
+  });
+  it('accepts free text starting with -- in the description (it travels as a single --flag=value token)', () => {
+    expect(ClientCommand.safeParse({ ...open, description: '--type=HOTFIX' }).success).toBe(true);
+  });
+});
+
+describe('fix ids past 999', () => {
+  it('closes and reports a four digit sequence', () => {
+    expect(ClientCommand.safeParse({ ...close, fix: 'FIX-e-burgos-034-1000' }).success).toBe(true);
+    expect(ClientCommand.safeParse({ ...close, fix: 'FIX-e-burgos-1000' }).success).toBe(true);
+    expect(KitFixResult.parse({ ok: true, fix: 'FIX-e-burgos-034-1000' }).fix).toBe('FIX-e-burgos-034-1000');
+    expect(ClientCommand.safeParse({ ...close, fix: 'FIX-e-burgos-034-10000' }).success).toBe(false);
+  });
 });
 
 describe('kit.fix.close', () => {
@@ -104,6 +121,12 @@ describe('results', () => {
     const drivers = { drivers: { json: true, constitution: false, generated: true }, attributes: true };
     expect(KitMergeDrivers.parse(drivers)).toEqual({ ...drivers, repository: true });
     expect(KitRegistryFormat.parse({ files: ['global.json'] }).files).toEqual(['global.json']);
+  });
+  it('accepts the per-driver states and node of newer kits and tolerates unknown values', () => {
+    const drivers = { drivers: { json: true, constitution: true, generated: false }, attributes: true, repository: true };
+    const states = { json: 'ok', constitution: 'outdated', generated: 'script missing' };
+    expect(KitMergeDrivers.parse({ ...drivers, states, node: false })).toEqual({ ...drivers, states, node: false });
+    expect(KitMergeDrivers.parse({ ...drivers, states: { ...states, json: 'weird' }, node: 'x' })).toMatchObject({ states: { json: undefined, constitution: 'outdated' }, node: undefined });
   });
   it('keeps the snapshot compatible without verifyMaxWorkers and tolerates a bad one', () => {
     const snapshot = { project: 'p', profile: 'team', kitVersion: null, specs: [], cycles: [], fixes: [], agents: [], skills: [], gateMode: 'block', pricing: null, stale: [] };

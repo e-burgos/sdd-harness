@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { canonicalJson } from './lib/registry-format.mjs';
+import { readRegistry, registryLockFile, withRegistryLock, writeRegistry } from './lib/registry-io.mjs';
 import { formatBindMarker } from './lib/session-registry.mjs';
 import { buildUsage, filesFromShow, localDate, mergeFiles, normalizeCycleRef, parseTaskRequest, resolveSpecRef } from './lib/task-registry.mjs';
 
@@ -16,8 +16,13 @@ const SEVERITIES = ['critical', 'high', 'medium', 'low'];
 const OPEN_STATUSES = ['pending', 'in-progress'];
 const FILES_PLACEHOLDER = '- _(pending: filled in by pnpm sdd:fix close)_';
 const MAX_TITLE = 120;
+const MAX_SEQUENCE = 9999;
 const DEFAULT_HOURS = 1;
 const DEFAULT_JUSTIFICATION = 'Change outside an open cycle, registered through the FIX GATE.';
+const COMMON_BOOLEAN_FLAGS = ['json', 'help'];
+const CREATE_VALUE_FLAGS = ['type', 'severity', 'author', 'hours', 'description', 'justification', 'cycle'];
+const CLOSE_VALUE_FLAGS = ['files', 'commit', 'tokens', 'tokens-in', 'tokens-out', 'model', 'effort', 'agent', 'source', 'duration', 'batch', 'batch-tokens', 'pack-miss', 'test'];
+const CLOSE_BOOLEAN_FLAGS = ['approx', 'force'];
 
 const USAGE = `Usage: pnpm sdd:fix <spec-id|slug|-> "<title>" --type HOTFIX|BUGFIX|FIX|IMPROVEMENT --severity critical|high|medium|low \\
          [--author <user>] [--hours N] [--description "…"] [--justification "…"] [--cycle cycle-XX] [--json]
@@ -27,14 +32,17 @@ const USAGE = `Usage: pnpm sdd:fix <spec-id|slug|-> "<title>" --type HOTFIX|BUGF
 
   Opens a fix (status in-progress) in sdd/fixes.json and writes its document from the minimal template, in
   sdd/specs/<spec>/fixes/ for a spec (open or closed) or in sdd/fixes/ when the spec is "-".
-  Id: FIX-<author>-<NNN of the spec>-<seq> or FIX-<author>-<seq>. Author: --author, then git config github.user,
-  then the author of the spec, then the author of the last fix.
-  Prints the SDD-BIND marker so the session is bound to the fix.
+  Id: FIX-<author>-<NNN of the spec>-<seq> or FIX-<author>-<seq> (seq has 3 digits, 4 from 1000).
+  Author: --author, then git config github.user, then git config user.name (as a slug); otherwise it fails.
+  Options take their value as the next argument or inline (--description=…); the value is never read as
+  another option.
+  Prints the SDD-BIND marker so the session is bound to the fix (with --json, also alone on stderr).
   close: records usage, resolved_at and the affected files (kept ones are merged), sets status implemented,
-  fills the files section of the document and runs sdd:validate.
+  fills the files section of the document and runs sdd:validate. A commit that only touches sdd/ is rejected.
   --json   → structured output for agents
 
-Exits 0 ok, 1 validation red after the write, 2 usage, unknown fix or fix already closed (nothing touched).`;
+Exits 0 ok, 1 validation red after the write, 2 usage, unknown fix, fix already closed, fix document already
+present or unreadable sdd/fixes.json (nothing touched).`;
 
 function usageError(message) {
   process.stderr.write(`[sdd:fix] ✗ ${message}\n`);
@@ -43,40 +51,38 @@ function usageError(message) {
 
 function readJson(path) {
   try {
-    return JSON.parse(readFileSync(path, 'utf8').replace(/^﻿/, ''));
+    return JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));
   } catch {
     return null;
   }
 }
 
-function takeFlag(argv, name) {
-  const rest = [];
-  let value;
+function tokenizeOptions(argv, valueFlags, booleanFlags) {
+  const options = [];
+  const positional = [];
   for (let index = 0; index < argv.length; index++) {
     const token = argv[index];
-    if (token === `--${name}`) value = argv[++index];
-    else if (token.startsWith(`--${name}=`)) value = token.slice(name.length + 3);
-    else rest.push(token);
+    if (token === '-h') options.push({ name: 'help', value: true });
+    else if (!token.startsWith('--')) positional.push(token);
+    else {
+      const [name, inline] = token.slice(2).split(/=(.*)/s);
+      if (booleanFlags.includes(name)) options.push({ name, value: true });
+      else if (valueFlags.includes(name)) {
+        const value = inline ?? argv[++index];
+        if (value === undefined) usageError(`--${name} needs a value`);
+        options.push({ name, value });
+      } else usageError(`unknown option --${name}`);
+    }
   }
-  return { value, rest };
+  return { options, positional };
 }
 
-function takeBoolean(argv, name) {
-  return { value: argv.includes(`--${name}`), rest: argv.filter((token) => token !== `--${name}`) };
-}
+const optionValue = (options, name) => options.findLast((option) => option.name === name)?.value;
 
-function parseCreate(argv) {
-  let rest = argv;
-  const flags = {};
-  for (const name of ['type', 'severity', 'author', 'hours', 'description', 'justification', 'cycle']) {
-    const taken = takeFlag(rest, name);
-    flags[name] = taken.value;
-    rest = taken.rest;
-  }
-  const unknown = rest.find((token) => token.startsWith('--'));
-  if (unknown) usageError(`unknown option ${unknown}`);
-  if (rest.length !== 2) usageError(`expected <spec|-> "<title>"\n${USAGE}`);
-  return { spec: rest[0], title: rest[1].trim(), flags };
+function parseCreate(options, positional) {
+  if (positional.length !== 2) usageError(`expected <spec|-> "<title>"\n${USAGE}`);
+  const flags = Object.fromEntries(CREATE_VALUE_FLAGS.map((name) => [name, optionValue(options, name)]));
+  return { spec: positional[0], title: positional[1].trim(), flags };
 }
 
 function checkCreate({ title, flags }) {
@@ -95,18 +101,20 @@ function git(args) {
 
 const slugOf = (value) => String(value ?? '').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
 
-function authorFor(explicit, spec, fixes) {
-  const candidates = [explicit, git(['config', 'github.user']), spec?.author, fixes.at(-1)?.author];
-  const found = candidates.map(slugOf).find(Boolean);
-  if (!found) usageError('cannot tell the author: pass --author <user> or set git config github.user');
-  return found;
+function authorFor(explicit) {
+  if (explicit !== undefined) return slugOf(explicit) || usageError(`--author "${explicit}" has no usable characters (a-z, 0-9, -)`);
+  const found = [() => git(['config', 'github.user']), () => git(['config', 'user.name'])].map((read) => slugOf(read())).find(Boolean);
+  return found || usageError('cannot tell the author: pass --author <user>, or set git config github.user or git config user.name');
 }
 
 const specNumberOf = (specId) => /-(\d{3})-/.exec(specId)?.[1] ?? null;
 
 function nextSequence(fixes, prefix) {
-  const taken = fixes.map((fix) => new RegExp(`^${prefix}-(\\d{3})$`).exec(fix.id)?.[1]).filter(Boolean).map(Number);
-  return String(Math.max(0, ...taken) + 1).padStart(3, '0');
+  const pattern = new RegExp(`^${prefix}-(\\d{3,4})$`);
+  const taken = fixes.map((fix) => pattern.exec(String(fix.id))?.[1]).filter(Boolean).map(Number);
+  const next = Math.max(0, ...taken) + 1;
+  if (next > MAX_SEQUENCE) usageError(`${prefix} already has ${MAX_SEQUENCE} fixes; no sequence is left`);
+  return String(next).padStart(3, '0');
 }
 
 function documentTemplate(id, title, description) {
@@ -114,13 +122,10 @@ function documentTemplate(id, title, description) {
 }
 
 function loadFixes() {
-  const doc = readJson(FIXES_FILE) ?? { $schema: './schemas/fixes.schema.json', fixes: [] };
-  if (!Array.isArray(doc.fixes)) usageError('sdd/fixes.json has no "fixes" array');
-  return doc;
-}
-
-function saveFixes(doc) {
-  writeFileSync(FIXES_FILE, canonicalJson(doc), 'utf8');
+  const read = readRegistry(FIXES_FILE, () => ({ $schema: './schemas/fixes.schema.json', fixes: [] }));
+  if (read.error) usageError(`sdd/fixes.json: ${read.error}. Fix the file (merge conflict markers?); nothing was written`);
+  if (!Array.isArray(read.doc?.fixes)) usageError('sdd/fixes.json has no "fixes" array; nothing was written');
+  return read;
 }
 
 function resolveSpecArg(query) {
@@ -132,20 +137,10 @@ function resolveSpecArg(query) {
   return resolved.spec;
 }
 
-function create(argv) {
-  const request = parseCreate(argv);
-  checkCreate(request);
-  const { flags, title } = request;
-  const spec = resolveSpecArg(request.spec);
-  if (!spec && flags.cycle !== undefined) usageError('--cycle needs a spec');
-  const doc = loadFixes();
-  const author = authorFor(flags.author, spec, doc.fixes);
-  const number = spec ? specNumberOf(spec.id) : null;
-  const prefix = number ? `FIX-${author}-${number}` : `FIX-${author}`;
-  const id = `${prefix}-${nextSequence(doc.fixes, prefix)}`;
-  const documentPath = `${spec ? `${spec.folder}/fixes` : 'sdd/fixes'}/${id.toLowerCase()}.md`;
-  const description = flags.description ?? title;
-  const entry = {
+const withFixesLock = (work) => withRegistryLock(registryLockFile(REPO, 'fixes', FIXES_FILE), work);
+
+function entryFor({ id, author, spec, documentPath, flags, title, description }) {
+  return {
     id,
     author,
     spec_id: spec?.id ?? null,
@@ -164,13 +159,37 @@ function create(argv) {
     status: 'in-progress',
     cycle: flags.cycle === undefined ? null : normalizeCycleRef(flags.cycle),
   };
+}
+
+function openLocked({ spec, author, flags, title }) {
+  const { doc, format } = loadFixes();
+  const number = spec ? specNumberOf(spec.id) : null;
+  const prefix = number ? `FIX-${author}-${number}` : `FIX-${author}`;
+  const id = `${prefix}-${nextSequence(doc.fixes, prefix)}`;
+  const documentPath = `${spec ? `${spec.folder}/fixes` : 'sdd/fixes'}/${id.toLowerCase()}.md`;
+  if (existsSync(join(REPO, documentPath))) usageError(`${documentPath} already exists: ${id} would overwrite it; nothing was written`);
+  const description = flags.description ?? title;
+  const entry = entryFor({ id, author, spec, documentPath, flags, title, description });
   mkdirSync(dirname(join(REPO, documentPath)), { recursive: true });
   writeFileSync(join(REPO, documentPath), documentTemplate(id, title, description), 'utf8');
   doc.fixes.push(entry);
-  saveFixes(doc);
-  const marker = formatBindMarker({ kind: 'fix', fix: id }, REPO);
-  if (hasJson) console.log(JSON.stringify({ ok: true, fix: entry, marker }, null, 2));
-  else console.log(`Opened ${id} (${entry.type}, ${entry.severity}) · ${documentPath}\n${marker}`);
+  writeRegistry(FIXES_FILE, doc, format);
+  return entry;
+}
+
+async function create(options, positional, json) {
+  const request = parseCreate(options, positional);
+  checkCreate(request);
+  const { flags, title } = request;
+  const spec = resolveSpecArg(request.spec);
+  if (!spec && flags.cycle !== undefined) usageError('--cycle needs a spec');
+  const author = authorFor(flags.author);
+  const entry = await withFixesLock(() => openLocked({ spec, author, flags, title }));
+  const marker = formatBindMarker({ kind: 'fix', fix: entry.id }, REPO);
+  if (json) {
+    console.log(JSON.stringify({ ok: true, fix: entry, marker }, null, 2));
+    process.stderr.write(`${marker}\n`);
+  } else console.log(`Opened ${entry.id} (${entry.type}, ${entry.severity}) · ${entry.fix_document}\n${marker}`);
 }
 
 function sddPrefix() {
@@ -188,13 +207,14 @@ function filesOfCommits(commits) {
   });
 }
 
-function parseClose(argv) {
-  const [fixId, ...flagArgs] = argv;
-  if (!fixId || fixId.startsWith('--')) usageError(`close needs a FIX id\n${USAGE}`);
-  const withoutTest = takeFlag(flagArgs, 'test');
-  const parsed = parseTaskRequest(['-', 'cycle-01', 'TASK-001', 'done', ...withoutTest.rest]);
+const asTaskToken = ({ name, value }) => (value === true ? `--${name}` : `--${name}=${value}`);
+
+function parseClose(options, positional) {
+  if (positional.length !== 1) usageError(`close needs exactly one FIX id\n${USAGE}`);
+  const taskOptions = options.filter((option) => option.name !== 'test').map(asTaskToken);
+  const parsed = parseTaskRequest(['-', 'cycle-01', 'TASK-001', 'done', ...taskOptions]);
   if (!parsed.ok) usageError(`${parsed.message}\n${USAGE}`);
-  return { fixId, request: parsed.request, test: withoutTest.value };
+  return { fixId: positional[0], request: parsed.request, test: optionValue(options, 'test') };
 }
 
 function documentWithFiles(path, files) {
@@ -209,13 +229,13 @@ function validateKit() {
   return { status: run.status, output: `${run.stdout ?? ''}${run.stderr ?? ''}`.trim() };
 }
 
-function close(argv) {
-  const { fixId, request, test } = parseClose(argv);
-  const doc = loadFixes();
+function closeLocked({ fixId, request, test }) {
+  const { doc, format } = loadFixes();
   const entry = doc.fixes.find((fix) => fix.id === fixId);
   if (!entry) usageError(`${fixId} is not in sdd/fixes.json`);
   if (!OPEN_STATUSES.includes(entry.status)) usageError(`${fixId} is ${entry.status}, not open (pending | in-progress)`);
   const affected = mergeFiles(entry.affected_files ?? [], request.files, filesOfCommits(request.commits));
+  if (affected.length === 0) usageError(`no affected files: ${request.commits.join(', ')} only touch sdd/. Pass --files or the commit with the code of the fix; nothing was written`);
   Object.assign(entry, {
     status: 'implemented',
     resolved_at: localDate(new Date()),
@@ -223,29 +243,34 @@ function close(argv) {
     test_reference: test ?? entry.test_reference ?? null,
     usage: buildUsage(request),
   });
-  saveFixes(doc);
+  writeRegistry(FIXES_FILE, doc, format);
   documentWithFiles(join(REPO, entry.fix_document), affected);
+  return entry;
+}
+
+async function close(options, positional, json) {
+  const parsed = parseClose(options, positional);
+  const entry = await withFixesLock(() => closeLocked(parsed));
   const validation = validateKit();
   if (validation.status !== 0) {
-    process.stderr.write(`${fixId} closed in sdd/fixes.json; validation is red (errors below may be unrelated to this fix)\n${validation.output}\n`);
+    process.stderr.write(`${parsed.fixId} closed in sdd/fixes.json; validation is red (errors below may be unrelated to this fix)\n${validation.output}\n`);
     process.exit(1);
   }
   const total = entry.usage.tokens_total ?? entry.usage.tokens_in + entry.usage.tokens_out;
-  if (hasJson) console.log(JSON.stringify({ ok: true, fix: entry }, null, 2));
-  else console.log(`${fixId} implemented · ${affected.length} files · ${total.toLocaleString('en-US')} tokens · validate OK`);
+  if (json) console.log(JSON.stringify({ ok: true, fix: entry }, null, 2));
+  else console.log(`${parsed.fixId} implemented · ${entry.affected_files.length} files · ${total.toLocaleString('en-US')} tokens · validate OK`);
 }
 
-const rawArgs = process.argv.slice(2);
-const jsonFlag = takeBoolean(rawArgs, 'json');
-const hasJson = jsonFlag.value;
-const argvs = jsonFlag.rest;
-
-if (argvs.includes('--help') || argvs.includes('-h')) {
-  console.log(USAGE);
-} else if (argvs.length === 0) {
-  usageError(USAGE);
-} else if (argvs[0] === 'close') {
-  close(argvs.slice(1));
-} else {
-  create(argvs);
+async function main(argv) {
+  if (argv.length === 0) usageError(USAGE);
+  const closing = argv[0] === 'close';
+  const { options, positional } = closing
+    ? tokenizeOptions(argv.slice(1), CLOSE_VALUE_FLAGS, [...COMMON_BOOLEAN_FLAGS, ...CLOSE_BOOLEAN_FLAGS])
+    : tokenizeOptions(argv, CREATE_VALUE_FLAGS, COMMON_BOOLEAN_FLAGS);
+  if (optionValue(options, 'help')) return console.log(USAGE);
+  const json = Boolean(optionValue(options, 'json'));
+  const rest = options.filter((option) => !COMMON_BOOLEAN_FLAGS.includes(option.name));
+  return closing ? close(rest, positional, json) : create(rest, positional, json);
 }
+
+main(process.argv.slice(2)).catch((error) => usageError(error.message));

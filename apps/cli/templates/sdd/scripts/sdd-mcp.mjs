@@ -16,7 +16,8 @@ const USAGE = `Usage: node sdd/scripts/sdd-mcp.mjs
   --help      print this text
   --version   print the kit version of this server
 
-Exits 0 when the client closes stdin, 2 on a usage error.`;
+Exits 0 when the client closes stdin or on SIGTERM/SIGINT (running commands are stopped first),
+2 on a usage error.`;
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const SERVER_ROOT = resolve(SCRIPT_DIR, '..', '..');
@@ -46,5 +47,7 @@ if (args.includes('--help') || args.includes('-h')) {
 } else {
   const projects = createProjectResolver({ serverRoot: OWN_KIT });
   const server = createMcpServer({ projects, serverRoot: OWN_KIT, version: kitVersion(), log: logError });
-  await serveStdio({ server, input: process.stdin, output: process.stdout });
+  const serving = serveStdio({ server, input: process.stdin, output: process.stdout });
+  for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, serving.shutdown);
+  await serving;
 }

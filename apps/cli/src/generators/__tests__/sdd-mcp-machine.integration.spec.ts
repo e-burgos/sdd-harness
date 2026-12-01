@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest';
 import { resolve, join } from 'node:path';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
+import { pathToFileURL } from 'node:url';
 import fs from 'fs-extra';
 
 import { generateSDD } from '../sdd.generator.js';
@@ -62,6 +63,7 @@ describe.skipIf(process.platform === 'win32')('instalación de máquina del MCP 
   const vscodeDir = () =>
     process.platform === 'darwin' ? join(userHome, 'Library', 'Application Support', 'Code', 'User') : join(userHome, '.config', 'Code', 'User');
   const geminiFile = () => join(userHome, '.gemini', 'settings.json');
+  const antigravityFile = () => join(userHome, '.gemini', 'config', 'mcp_config.json');
   const codexFile = () => join(userHome, '.codex', 'config.toml');
   const vscodeFile = () => join(vscodeDir(), 'mcp.json');
   const entry = () => join(machineDir, 'mcp', 'server', 'sdd-mcp.mjs');
@@ -99,7 +101,7 @@ describe.skipIf(process.platform === 'win32')('instalación de máquina del MCP 
     claudeLog = join(parent, 'claude.log');
     claudeState = join(parent, 'claude.state');
     for (const target of [userHome, machineDir, claudeLog, claudeState]) rmSync(target, { recursive: true, force: true });
-    mkdirSync(join(userHome, '.gemini'), { recursive: true });
+    mkdirSync(join(userHome, '.gemini', 'config'), { recursive: true });
     mkdirSync(join(userHome, '.codex'), { recursive: true });
     mkdirSync(vscodeDir(), { recursive: true });
     writeFileSync(codexFile(), CODEX_ORIGINAL);
@@ -116,6 +118,7 @@ describe.skipIf(process.platform === 'win32')('instalación de máquina del MCP 
     expect(run.status).toBe(0);
     expect(existsSync(machineDir)).toBe(false);
     expect(existsSync(geminiFile())).toBe(false);
+    expect(existsSync(antigravityFile())).toBe(false);
     expect(existsSync(vscodeFile())).toBe(false);
     expect(readFileSync(codexFile(), 'utf8')).toBe(CODEX_ORIGINAL);
     expect(claudeCalls()).toEqual([]);
@@ -125,7 +128,7 @@ describe.skipIf(process.platform === 'win32')('instalación de máquina del MCP 
     const before = status();
     expect(before.machine).toMatchObject({ decision: null, installed: false, responds: null });
     expect(before.server.ok).toBe(true);
-    expect(userStates(before)).toEqual({ claude: 'missing', gemini: 'missing', vscode: 'missing', codex: 'missing' });
+    expect(userStates(before)).toEqual({ claude: 'missing', gemini: 'missing', antigravity: 'missing', vscode: 'missing', codex: 'missing' });
     expect(before.projects).toBe(0);
     expect(setup(['--status']).status).toBe(0);
   });
@@ -141,6 +144,7 @@ describe.skipIf(process.platform === 'win32')('instalación de máquina del MCP 
 
     expect(claudeCalls()).toContain(`mcp add --scope user sdd -- node ${entry()}`);
     expect(readJson(geminiFile()).mcpServers.sdd).toEqual({ command: 'node', args: [entry()] });
+    expect(readJson(antigravityFile()).mcpServers.sdd).toEqual({ command: 'node', args: [entry()] });
     expect(readJson(vscodeFile()).servers.sdd).toEqual({ type: 'stdio', command: 'node', args: [entry()] });
     expect(readFileSync(codexFile(), 'utf8')).toBe(`${CODEX_ORIGINAL}\n[mcp_servers.sdd]\ncommand = "node"\nargs = ["${entry()}"]\n`);
     expect(readJson(join(machineDir, 'projects.json')).projects).toEqual([
@@ -160,7 +164,7 @@ describe.skipIf(process.platform === 'win32')('instalación de máquina del MCP 
     setup(['--install']);
     const after = status();
     expect(after.machine).toMatchObject({ decision: 'accepted', server_version: kitVersion, installed: true, responds: true });
-    expect(userStates(after)).toEqual({ claude: 'registered', gemini: 'registered', vscode: 'registered', codex: 'registered' });
+    expect(userStates(after)).toEqual({ claude: 'registered', gemini: 'registered', antigravity: 'registered', vscode: 'registered', codex: 'registered' });
     expect(after.projects).toBe(1);
     const text = setup(['--status']);
     expect(text.status).toBe(0);
@@ -192,7 +196,7 @@ describe.skipIf(process.platform === 'win32')('instalación de máquina del MCP 
     expect(readFileSync(codexFile(), 'utf8')).toContain('[mcp_servers.sdd]');
     expect(existsSync(claudeState)).toBe(true);
     expect(lastSeen() >= seenBefore).toBe(true);
-    expect(userStates(status())).toEqual({ claude: 'registered', gemini: 'registered', vscode: 'registered', codex: 'registered' });
+    expect(userStates(status())).toEqual({ claude: 'registered', gemini: 'registered', antigravity: 'registered', vscode: 'registered', codex: 'registered' });
   });
 
   it('--repair sube la copia si la del kit es más nueva y nunca la baja', async () => {
@@ -273,7 +277,7 @@ describe.skipIf(process.platform === 'win32')('instalación de máquina del MCP 
       { method: 'tools/call', params: { name: 'sdd_status', arguments: {} } },
     ]);
     expect(outside[0].result.serverInfo).toEqual({ name: 'sdd', version: kitVersion });
-    expect(outside[1].result.tools.map((tool: Json) => tool.name)).toEqual(['sdd_projects', 'sdd_status']);
+    expect(outside[1].result.tools.map((tool: Json) => tool.name)).toEqual(expect.arrayContaining(['sdd_gate', 'sdd_validate', 'sdd_projects', 'sdd_status', 'sdd_context']));
     const listed = outside[2].result.structuredContent.projects as Json[];
     expect(listed.map((item) => [item.name, item.source]).sort()).toEqual([['mcp-machine-one', 'machine'], ['mcp-machine-two', 'machine']]);
     expect(outside[3].result.isError).toBe(false);
@@ -288,6 +292,52 @@ describe.skipIf(process.platform === 'win32')('instalación de máquina del MCP 
 
     const version = spawnSync('node', [entry(), '--version'], { cwd: parent, env: env(), encoding: 'utf8' });
     expect(version.stdout.trim()).toBe(kitVersion);
+  });
+
+  it('veinte --install en paralelo desde dos repos dejan un servidor completo que responde, un solo registro y los dos proyectos', async () => {
+    const launch = (root: string, args: string[]) =>
+      new Promise<number | null>((done) => {
+        const child = spawn('node', [sdd(root, 'scripts/sdd-mcp-setup.mjs'), ...args], { cwd: root, env: env(), stdio: 'ignore' });
+        child.on('exit', (code) => done(code));
+      });
+    const codes = await Promise.all(Array.from({ length: 20 }, (_, index) => launch(index % 2 ? ws2 : ws, ['--install', '--quiet'])));
+    expect(codes).toEqual(Array(20).fill(0));
+
+    const server = join(machineDir, 'mcp', 'server');
+    const scripts = sdd(ws, 'scripts');
+    const { serverFiles } = await import(pathToFileURL(join(scripts, 'lib', 'mcp-machine.mjs')).href);
+    for (const file of serverFiles(scripts) as string[]) {
+      expect(readFileSync(join(server, file), 'utf8'), file).toBe(readFileSync(join(scripts, file), 'utf8'));
+    }
+    expect(readdirSync(join(machineDir, 'mcp'))).toEqual(['server']);
+    const version = spawnSync('node', [entry(), '--version'], { cwd: parent, env: env(), encoding: 'utf8' });
+    expect(version.stdout.trim()).toBe(kitVersion);
+    expect(readFileSync(codexFile(), 'utf8').match(/\[mcp_servers\.sdd\]/g)).toHaveLength(1);
+    expect(readJson(geminiFile()).mcpServers.sdd.args).toEqual([entry()]);
+    expect(readJson(join(machineDir, 'projects.json')).projects.map((item: Json) => item.name).sort()).toEqual(['mcp-machine-one', 'mcp-machine-two']);
+
+    rmSync(join(machineDir, 'projects.json'));
+    const repairs = await Promise.all(Array.from({ length: 20 }, (_, index) => launch(index % 2 ? ws2 : ws, ['--project', '--repair', '--quiet'])));
+    expect(repairs).toEqual(Array(20).fill(0));
+    expect(readJson(join(machineDir, 'projects.json')).projects.map((item: Json) => item.name).sort()).toEqual(['mcp-machine-one', 'mcp-machine-two']);
+  });
+
+  it('--uninstall conserva el servidor si claude no pudo quitar la entrada de usuario', () => {
+    setup(['--install']);
+    const failing = join(parent, 'bin-failing');
+    mkdirSync(failing, { recursive: true });
+    writeFileSync(join(failing, 'claude'), FAKE_CLAUDE.replace('if [ "$1 $2" = "mcp remove" ]; then rm -f "$FAKE_CLAUDE_STATE"; exit 0; fi', 'if [ "$1 $2" = "mcp remove" ]; then echo "EACCES" >&2; exit 1; fi'));
+    chmodSync(join(failing, 'claude'), 0o755);
+    const run = setup(['--uninstall'], ws, { PATH: `${failing}:${process.env['PATH']}` });
+    expect(run.status).toBe(0);
+    expect(run.stderr).toContain('server kept');
+    expect(existsSync(entry())).toBe(true);
+    expect(readJson(join(machineDir, 'config.json')).user_registration).toBe('declined');
+
+    const retry = setup(['--uninstall']);
+    expect(retry.status).toBe(0);
+    expect(existsSync(join(machineDir, 'mcp'))).toBe(false);
+    expect(existsSync(claudeState)).toBe(false);
   });
 
   describe('hook de la regla cero', () => {

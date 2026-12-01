@@ -18,8 +18,8 @@ function readJson(path) {
   }
 }
 
-async function worktreesOf(root) {
-  const run = await runGit(root, ['worktree', 'list', '--porcelain'], { timeoutSeconds: STATUS_TIMEOUT_SECONDS });
+async function worktreesOf(root, signal) {
+  const run = await runGit(root, ['worktree', 'list', '--porcelain'], { timeoutSeconds: STATUS_TIMEOUT_SECONDS, signal });
   if (run.exitCode !== 0) return [root];
   const trees = run.stdout
     .split('\n')
@@ -73,22 +73,39 @@ function parseJson(text) {
   }
 }
 
-async function formatHealth(root) {
-  const run = await runKitScript(root, 'sdd-format.mjs', ['--check', '--json'], { timeoutSeconds: STATUS_TIMEOUT_SECONDS });
+async function formatHealth(root, signal) {
+  const run = await runKitScript(root, 'sdd-format.mjs', ['--check', '--json'], { timeoutSeconds: STATUS_TIMEOUT_SECONDS, signal });
   const doc = parseJson(run.stdout);
   if (!doc) return 'could not check';
   const pending = (doc.out_of_format?.length ?? 0) + (doc.unparseable?.length ?? 0);
   return pending === 0 ? 'ok' : `${pending} registry file(s) out of format (sdd_format)`;
 }
 
-async function driversHealth(root) {
-  const run = await runKitScript(root, 'sdd-merge.mjs', ['status', '--json'], { timeoutSeconds: STATUS_TIMEOUT_SECONDS });
-  const doc = parseJson(run.stdout);
+async function driversHealth(root, signal) {
+  const run = await runKitScript(root, 'sdd-merge.mjs', ['status', '--json'], { timeoutSeconds: STATUS_TIMEOUT_SECONDS, signal });
+  return describeDrivers(parseJson(run.stdout));
+}
+
+export function describeDrivers(doc) {
   if (!doc) return 'could not check';
   if (doc.repository === false) return 'not a git repository';
-  const missing = Object.entries(doc.drivers ?? {}).filter(([, on]) => !on).map(([name]) => name);
-  if (missing.length > 0) return `not registered ${missing.join(', ')} (sdd_merge_drivers_install)`;
-  return doc.attributes === false ? 'registered, sdd/.gitattributes missing' : 'ok';
+  const problems = [...driverProblems(doc), ...(doc.node === false ? ['node not in the PATH git runs (text merge fallback)'] : [])];
+  if (doc.attributes === false) problems.push('sdd/.gitattributes missing');
+  return problems.length === 0 ? 'ok' : problems.join('; ');
+}
+
+function driverStatesOf(doc) {
+  if (doc.states && typeof doc.states === 'object') return Object.entries(doc.states);
+  return Object.entries(doc.drivers ?? {}).map(([name, on]) => [name, on ? 'ok' : 'missing']);
+}
+
+function driverProblems(doc) {
+  const byState = new Map();
+  for (const [name, state] of driverStatesOf(doc)) {
+    if (state === 'ok') continue;
+    byState.set(state, [...(byState.get(state) ?? []), name]);
+  }
+  return [...byState].map(([state, names]) => `${state === 'missing' ? 'not registered' : state} ${names.join(', ')} (sdd_merge_drivers_install)`);
 }
 
 const capped = (items, render) => {
@@ -111,9 +128,9 @@ function renderLines(status) {
   return lines.slice(0, LINES_CAP);
 }
 
-export async function buildStatus(root) {
-  const worktrees = await worktreesOf(root);
-  const [format, drivers] = await Promise.all([formatHealth(root), driversHealth(root)]);
+export async function buildStatus(root, { signal } = {}) {
+  const worktrees = await worktreesOf(root, signal);
+  const [format, drivers] = await Promise.all([formatHealth(root, signal), driversHealth(root, signal)]);
   const global = readJson(join(root, 'sdd', 'global.json'));
   const status = {
     project: projectInfo(root),

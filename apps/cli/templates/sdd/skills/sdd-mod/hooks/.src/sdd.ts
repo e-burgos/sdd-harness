@@ -54,6 +54,9 @@ const HARNESS = 'claude-code' as const;
 const BIND_COMMAND = /sdd:use|sdd:gate|spec-gate|sdd-use|sdd:fix|sdd-fix/;
 const GATE_COMMAND = /sdd:gate|spec-gate|sdd_gate/;
 const MCP_TOOL_PREFIX = 'mcp__sdd__';
+const KIT_TOOL_PREFIX = `${MCP_TOOL_PREFIX}sdd_`;
+const FALLBACK_BINDING_TOOLS: ReadonlySet<string> = new Set(['use', 'gate', 'fix_open']);
+const MARKER_START = /^SDD-BIND\s/;
 const OTHERS_SHOWN = 3;
 
 export type Verdict =
@@ -296,18 +299,28 @@ function bindSourceOf(command: string, unit: UnitRef): BindSource {
   return unit.kind === 'spec' ? 'gate-a' : 'gate-b';
 }
 
-async function bindFromOutput(
+async function isOwnWorktree(reader: Reader, root: string, tree: string): Promise<boolean> {
+  const home = toPosix(root);
+  if (tree === home) return true;
+  const trees = await listWorktrees(reader, home).catch(() => [home]);
+  return trees.map(toPosix).includes(tree);
+}
+
+async function bindFromText(
   store: SessionStore,
   root: string,
   session: SessionContext,
-  output: unknown,
+  text: string,
   sourceOf: (unit: UnitRef) => BindSource,
 ): Promise<BindOutcome> {
-  const target = parseBindTarget(outputText(output));
+  const target = parseBindTarget(text);
   if (!target) return null;
   const tools = await readJson(store, `${root}/sdd/tools.json`).catch(() => null);
   if (!readSettings(tools).enabled) return null;
   const tree = target.worktree ?? toPosix(root);
+  if (!(await isOwnWorktree(store, root, tree))) {
+    return { rejected: `SDD: no até la sesión a ${unitKey(target.unit)}: ${tree} no es un worktree de este repo.` };
+  }
   const bindable = await isBindable(store, tree, target.unit).catch(() => false);
   if (!bindable) {
     return { rejected: `SDD: no até la sesión a ${unitKey(target.unit)}: no está abierta en ${tree}.` };
@@ -325,10 +338,49 @@ export async function bindFromCommand(
   output: unknown,
 ): Promise<BindOutcome> {
   if (!BIND_COMMAND.test(command)) return null;
-  return bindFromOutput(store, root, session, output, (unit) => bindSourceOf(command, unit));
+  return bindFromText(store, root, session, outputText(output), (unit) => bindSourceOf(command, unit));
 }
 
 export const isSddMcpTool = (tool: unknown): tool is string => typeof tool === 'string' && tool.startsWith(MCP_TOOL_PREFIX);
+
+type McpPayload = { content?: unknown; structuredContent?: unknown };
+
+function mcpPayloadOf(result: unknown): McpPayload | null {
+  if (result === null || typeof result !== 'object' || Array.isArray(result)) return null;
+  const record = result as McpPayload & { result?: unknown };
+  if (Array.isArray(record.content) || record.structuredContent !== undefined) return record;
+  return mcpPayloadOf(record.result);
+}
+
+function structuredMarkerOf(payload: McpPayload | null): string | null {
+  const marker = (payload?.structuredContent as { marker?: unknown } | null | undefined)?.marker;
+  return typeof marker === 'string' && MARKER_START.test(marker.trim()) ? marker.trim() : null;
+}
+
+function lastMarkerLine(text: string): string | null {
+  const last = text.trimEnd().split(/\r?\n/).at(-1)?.trim() ?? '';
+  return MARKER_START.test(last) ? last : null;
+}
+
+export function mcpBindMarker(result: unknown): string | null {
+  const payload = mcpPayloadOf(result);
+  return structuredMarkerOf(payload) ?? lastMarkerLine(outputText(payload ? payload.content : result));
+}
+
+export async function bindingMcpTools(reader: Reader, root: string): Promise<ReadonlySet<string>> {
+  const catalog = await readJson(reader, `${root}/sdd/commands.json`).catch(() => null);
+  if (!Array.isArray(catalog?.commands)) return FALLBACK_BINDING_TOOLS;
+  return new Set(
+    catalog.commands
+      .filter((command: { name?: unknown; binds?: unknown }) => command?.binds === true && typeof command.name === 'string')
+      .map((command: { name: string }) => command.name),
+  );
+}
+
+async function isBindingMcpTool(reader: Reader, root: string, tool: string): Promise<boolean> {
+  if (!tool.startsWith(KIT_TOOL_PREFIX)) return false;
+  return (await bindingMcpTools(reader, root)).has(tool.slice(KIT_TOOL_PREFIX.length));
+}
 
 export async function bindFromMcpTool(
   store: SessionStore,
@@ -337,8 +389,10 @@ export async function bindFromMcpTool(
   tool: string,
   output: unknown,
 ): Promise<BindOutcome> {
-  if (!isSddMcpTool(tool)) return null;
-  return bindFromOutput(store, root, session, output, (unit) => bindSourceOf(tool, unit));
+  if (!isSddMcpTool(tool) || !(await isBindingMcpTool(store, root, tool))) return null;
+  const marker = mcpBindMarker(output);
+  if (marker === null) return null;
+  return bindFromText(store, root, session, marker, (unit) => bindSourceOf(tool, unit));
 }
 
 export async function bindFromEdit(

@@ -223,6 +223,12 @@ function outputTextOf(response: unknown): string | undefined {
   return parts.length > 0 ? parts.join('\n') : undefined;
 }
 
+function structuredMarkerOf(response: unknown): { marker: string } | Record<string, never> {
+  if (!response || typeof response !== 'object' || Array.isArray(response)) return {};
+  const marker = (response as { structuredContent?: { marker?: unknown } | null }).structuredContent?.marker;
+  return typeof marker === 'string' && marker.length > 0 ? { marker } : {};
+}
+
 function toolRunContext(
   hookInput: PreToolUseHookInput | PostToolUseHookInput | PostToolUseFailureHookInput,
   mapper: SdkEventMapper,
@@ -232,7 +238,7 @@ function toolRunContext(
     input: hookInput.tool_input && typeof hookInput.tool_input === 'object' ? (hookInput.tool_input as Record<string, unknown>) : {},
     toolUseId: hookInput.tool_use_id,
     author: mapper.authorForAgentId(hookInput.agent_id),
-    ...('tool_response' in hookInput ? { output: outputTextOf(hookInput.tool_response) } : {}),
+    ...('tool_response' in hookInput ? { output: outputTextOf(hookInput.tool_response), ...structuredMarkerOf(hookInput.tool_response) } : {}),
   };
 }
 

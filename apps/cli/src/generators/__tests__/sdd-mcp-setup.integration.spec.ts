@@ -8,7 +8,7 @@ import fs from 'fs-extra';
 import { generateSDD } from '../sdd.generator.js';
 
 const REPO_ROOT = resolve(__dirname, '../../..');
-const FILES = ['.mcp.json', '.vscode/mcp.json', '.gemini/settings.json'] as const;
+const FILES = ['.mcp.json', '.vscode/mcp.json', '.gemini/settings.json', '.agents/mcp_config.json'] as const;
 
 describe.skipIf(process.platform === 'win32')('sdd-mcp-setup.mjs (integration)', () => {
   let ws: string;
@@ -40,8 +40,9 @@ describe.skipIf(process.platform === 'win32')('sdd-mcp-setup.mjs (integration)',
 
   afterAll(() => rmSync(ws, { recursive: true, force: true }));
 
-  it('la instalación registra sdd en los tres archivos MCP y deja el script sdd:mcp', async () => {
+  it('la instalación registra sdd en los cuatro archivos MCP y deja el script sdd:mcp', async () => {
     expect(servers('.mcp.json')['sdd']).toEqual({ command: 'node', args: ['sdd/scripts/sdd-mcp.mjs'] });
+    expect(servers('.agents/mcp_config.json')['sdd']).toEqual({ command: 'node', args: ['sdd/scripts/sdd-mcp.mjs'] });
     expect(servers('.vscode/mcp.json')['sdd']).toEqual({ type: 'stdio', command: 'node', args: ['sdd/scripts/sdd-mcp.mjs'] });
     expect(servers('.gemini/settings.json')['sdd']).toEqual({ command: 'node', args: ['sdd/scripts/sdd-mcp.mjs'] });
     expect((await fs.readJSON(join(ws, 'package.json'))).scripts['sdd:mcp']).toBe('node sdd/scripts/sdd-mcp-setup.mjs');
@@ -91,6 +92,7 @@ describe.skipIf(process.platform === 'win32')('sdd-mcp-setup.mjs (integration)',
     expect(read('sdd/tools.json')['sdd_mcp']).toEqual({ enabled: false });
     expect(servers('.mcp.json')).toEqual({});
     expect(servers('.gemini/settings.json')).toEqual({});
+    expect(servers('.agents/mcp_config.json')).toEqual({});
     expect(servers('.vscode/mcp.json')).toEqual({ sdd: { command: 'python' }, keep: { command: 'k' } });
     expect(setup('--project', '--quiet').stdout).toBe('');
     expect(servers('.mcp.json')).toEqual({});
@@ -98,6 +100,26 @@ describe.skipIf(process.platform === 'win32')('sdd-mcp-setup.mjs (integration)',
     expect(on.status).toBe(0);
     expect(servers('.mcp.json')['sdd']).toBeDefined();
     expect(read('sdd/tools.json')['sdd_mcp']).toEqual({ enabled: true });
+  });
+
+  it('Antigravity: .agents/mcp_config.json conserva lo ajeno, no se pisa si tiene comentarios y no se crea con el interruptor apagado', async () => {
+    await reset();
+    await fs.ensureDir(join(ws, '.agents'));
+    await fs.writeJSON(join(ws, '.agents/mcp_config.json'), { mcpServers: { other: { command: 'x' } }, extra: 1 });
+    expect(setup('--project').stdout).toContain('mcp .agents/mcp_config.json: created');
+    expect(read('.agents/mcp_config.json')).toEqual({ mcpServers: { other: { command: 'x' }, sdd: { command: 'node', args: ['sdd/scripts/sdd-mcp.mjs'] } }, extra: 1 });
+    expect(setup('--project').stdout).toContain('mcp .agents/mcp_config.json: unchanged');
+
+    writeFileSync(join(ws, '.agents/mcp_config.json'), '{ // mine\n  "mcpServers": {}\n}\n');
+    const commented = setup('--project');
+    expect(commented.stderr).toContain('.agents/mcp_config.json is not valid JSON');
+    expect(commented.stderr).toContain('add the "sdd" entry by hand');
+    expect(raw('.agents/mcp_config.json')).toBe('{ // mine\n  "mcpServers": {}\n}\n');
+
+    await reset();
+    await fs.writeJSON(join(ws, 'sdd/tools.json'), { rtk: { enabled: true }, sdd_mcp: { enabled: false } });
+    expect(setup('--project').status).toBe(0);
+    expect(existsSync(join(ws, '.agents/mcp_config.json'))).toBe(false);
   });
 
   it('con la clave sdd_mcp ausente el servidor se registra (apagarlo es explícito)', async () => {
@@ -112,7 +134,12 @@ describe.skipIf(process.platform === 'win32')('sdd-mcp-setup.mjs (integration)',
     setup('--project');
     const status = JSON.parse(setup('--status', '--json').stdout);
     expect(status.enabled).toBe(true);
-    expect(status.registered).toEqual({ '.mcp.json': 'registered', '.vscode/mcp.json': 'registered', '.gemini/settings.json': 'registered' });
+    expect(status.registered).toEqual({
+      '.mcp.json': 'registered',
+      '.vscode/mcp.json': 'registered',
+      '.gemini/settings.json': 'registered',
+      '.agents/mcp_config.json': 'registered',
+    });
     expect(status.server).toMatchObject({ ok: true, name: 'sdd', protocolVersion: '2025-06-18' });
     expect(status.server.tools).toBeGreaterThanOrEqual(23);
     const human = setup('--status');

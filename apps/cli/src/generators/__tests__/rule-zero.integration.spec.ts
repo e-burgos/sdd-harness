@@ -10,11 +10,20 @@ const REPO_ROOT = resolve(__dirname, '../../..');
 const START = '<!-- regla-cero:start -->';
 const END = '<!-- regla-cero:end -->';
 
-function node(ws: string, script: string, args: string[] = [], env: Record<string, string> = {}) {
+function node(ws: string, script: string, args: string[] = [], env: Record<string, string> = {}, input?: string) {
   return spawnSync(process.execPath, [resolve(ws, 'sdd/scripts', script), ...args], {
     cwd: ws,
     encoding: 'utf8',
-    env: { ...process.env, SDD_RTK_SKIP_INSTALL: '1', CLAUDE_PROJECT_DIR: '', ...env },
+    input,
+    env: {
+      ...process.env,
+      SDD_RTK_SKIP_INSTALL: '1',
+      CLAUDE_PROJECT_DIR: '',
+      GEMINI_PROJECT_DIR: '',
+      SDD_HARNESS_HOME: resolve(ws, '.home/.sdd-harness'),
+      SDD_USER_HOME: resolve(ws, '.home'),
+      ...env,
+    },
   });
 }
 
@@ -51,6 +60,13 @@ describe('regla cero en el kit', () => {
     }
   });
 
+  it('sdd-model-budget mapea los tiers de Gemini a alias estables del CLI sin ids fechados', () => {
+    const text = readFileSync(resolve(KIT_DIR, 'dual-harness/rules/sdd-model-budget.md'), 'utf8');
+    for (const alias of ['`flash-lite`', '`flash`', '`pro`', '`auto`']) expect(text).toContain(alias);
+    expect(text).not.toMatch(/gemini-\d/);
+    expect(text.length).toBeLessThanOrEqual(12000);
+  });
+
   it('todos los prompts del kit mencionan la regla cero', () => {
     const dir = resolve(KIT_DIR, 'prompts');
     for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.prompt.md'))) {
@@ -80,6 +96,62 @@ describe.skipIf(process.platform === 'win32')('rule-zero-hook y setup (integrati
     expect(out.hookSpecificOutput.additionalContext).toContain('REGLA CERO');
     expect(out.hookSpecificOutput.additionalContext).toContain('Unidad SDD →');
     expect(out.hookSpecificOutput.additionalContext).not.toContain(START);
+  });
+
+  it('para gemini emite solo la línea de estado del MCP (GEMINI.md ya trae el bloque)', async () => {
+    await fs.copy(resolve(KIT_DIR, 'dual-harness/GEMINI.md'), resolve(ws, 'GEMINI.md'));
+    const res = node(ws, 'rule-zero-hook.mjs', ['gemini']);
+    expect(res.status).toBe(0);
+    const context = JSON.parse(res.stdout).hookSpecificOutput.additionalContext;
+    expect(context).toMatch(/^MCP sdd: /);
+    expect(context).not.toContain('REGLA CERO');
+    expect(context).toContain('proyecto ✗');
+  });
+
+  it('para gemini resuelve el proyecto desde el cwd del input del hook', async () => {
+    await fs.copy(resolve(KIT_DIR, 'dual-harness/GEMINI.md'), resolve(ws, 'GEMINI.md'));
+    await fs.outputJSON(resolve(ws, '.gemini/settings.json'), {
+      mcpServers: { sdd: { command: 'node', args: ['sdd/scripts/sdd-mcp.mjs'] } },
+    });
+    const elsewhere = mkdtempSync(resolve(tmpdir(), 'harness-rz-other-'));
+    try {
+      await fs.copy(resolve(KIT_DIR, 'scripts'), resolve(elsewhere, 'sdd/scripts'));
+      const input = JSON.stringify({ hook_event_name: 'SessionStart', source: 'startup', cwd: ws });
+      const res = spawnSync(process.execPath, [resolve(elsewhere, 'sdd/scripts/rule-zero-hook.mjs'), 'gemini'], {
+        cwd: elsewhere,
+        encoding: 'utf8',
+        input,
+        env: { ...process.env, CLAUDE_PROJECT_DIR: '', GEMINI_PROJECT_DIR: '', SDD_HARNESS_HOME: resolve(ws, '.home/.sdd-harness') },
+      });
+      expect(res.status).toBe(0);
+      expect(JSON.parse(res.stdout).hookSpecificOutput.additionalContext).toContain('proyecto ✓');
+    } finally {
+      rmSync(elsewhere, { recursive: true, force: true });
+    }
+  });
+
+  it('setup-rtk registra el SessionStart de gemini mergeando, idempotente y con rtk apagado', async () => {
+    await fs.outputJSON(resolve(ws, '.gemini/settings.json'), {
+      theme: 'dark',
+      hooks: { SessionStart: [{ matcher: 'startup', hooks: [{ type: 'command', command: 'echo mine' }] }] },
+    });
+    await fs.writeJSON(resolve(ws, 'sdd/tools.json'), { rtk: { enabled: false, auto_install: false } });
+
+    expect(node(ws, 'setup-rtk.mjs').status).toBe(0);
+    expect(node(ws, 'setup-rtk.mjs').status).toBe(0);
+
+    const settings = await fs.readJSON(resolve(ws, '.gemini/settings.json'));
+    expect(settings.theme).toBe('dark');
+    const list = settings.hooks.SessionStart as Array<{ matcher: string; hooks: Array<Record<string, unknown>> }>;
+    expect(list).toHaveLength(2);
+    expect(list[0].hooks[0]['command']).toBe('echo mine');
+    expect(list[1]).toEqual({
+      matcher: '*',
+      hooks: [{ type: 'command', name: 'SDD rule zero', command: 'node sdd/scripts/rule-zero-hook.mjs gemini', timeout: 10000 }],
+    });
+    expect(settings.hooks.BeforeTool).toHaveLength(1);
+    const status = JSON.parse(node(ws, 'setup-rtk.mjs', ['--status']).stdout);
+    expect(status.hooks.rule_zero_gemini).toBe(true);
   });
 
   it('no imprime nada y sale 0 si faltan los marcadores o el archivo', async () => {
@@ -112,7 +184,7 @@ describe.skipIf(process.platform === 'win32')('rule-zero-hook y setup (integrati
     const settings = await fs.readJSON(resolve(ws, '.claude/settings.json'));
     const list = settings.hooks.SessionStart as Array<{ matcher: string; hooks: Array<{ command: string }> }>;
     expect(list).toHaveLength(2);
-    expect(list[0].hooks[0].command).toBe('echo mine');
+    expect(list[0].hooks[0]['command']).toBe('echo mine');
     expect(list[1].matcher).toBe('startup|resume|clear|compact');
     expect(list[1].hooks[0].command).toBe('node "$CLAUDE_PROJECT_DIR/sdd/scripts/rule-zero-hook.mjs" claude');
     expect(settings.hooks.PreToolUse).toHaveLength(1);

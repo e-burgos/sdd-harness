@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KitFixCloseRequest, KitFixOpenRequest } from '@sdd-studio/protocol';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createParallelRunner, fixCloseArgs, fixOpenArgs, type ParallelRunner } from './parallel-runner';
+import { createParallelRunner, fixCloseArgs, fixOpenArgs, releaseArgs, reserveArgs, type ParallelRunner } from './parallel-runner';
 import { ScriptError, createScriptRunner, type ScriptRun, type ScriptRunner } from './script-runner';
 
 const kitSdd = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../sdd');
@@ -60,18 +60,25 @@ const closeRequest = KitFixCloseRequest.parse({
 describe('argument builders', () => {
   it('builds the open args for a spec fix and a repo fix', () => {
     const request = KitFixOpenRequest.parse({ spec: SPEC, title: 'T', type: 'FIX', severity: 'low', description: 'd' });
-    expect(fixOpenArgs(request)).toEqual([SPEC, 'T', '--type', 'FIX', '--severity', 'low', '--description', 'd']);
+    expect(fixOpenArgs(request)).toEqual([SPEC, 'T', '--type=FIX', '--severity=low', '--description=d']);
     expect(fixOpenArgs({ ...request, spec: null, description: undefined }).slice(0, 2)).toEqual(['-', 'T']);
-    expect(fixOpenArgs({ ...request, author: 'e-burgos' }).slice(-2)).toEqual(['--author', 'e-burgos']);
+    expect(fixOpenArgs({ ...request, author: 'e-burgos' }).slice(-1)).toEqual(['--author=e-burgos']);
   });
   it('builds the close args with a total or an in/out pair', () => {
     expect(fixCloseArgs(closeRequest)).toEqual([
-      'close', 'FIX-t-001-001', '--files', 'apps/web/a.ts,apps/web/b.ts', '--tokens', '900',
-      '--model', 'sonnet', '--effort', 'low', '--agent', 'implementor-front', '--approx', '--test', 'a.spec.ts',
+      'close', 'FIX-t-001-001', '--files=apps/web/a.ts,apps/web/b.ts', '--tokens=900',
+      '--model=sonnet', '--effort=low', '--agent=implementor-front', '--approx', '--test=a.spec.ts',
     ]);
     const pair = fixCloseArgs({ ...closeRequest, tokens: undefined, tokensIn: 5, tokensOut: 6, approx: undefined, test: undefined });
-    expect(pair).toContain('--tokens-in');
-    expect(pair).not.toContain('--tokens');
+    expect(pair).toEqual(expect.arrayContaining(['--tokens-in=5', '--tokens-out=6']));
+    expect(pair.some((arg) => arg.startsWith('--tokens='))).toBe(false);
+  });
+  it('passes every free-text value as one --flag=value token', () => {
+    const request = KitFixOpenRequest.parse({ spec: null, title: 'Normal', type: 'BUGFIX', severity: 'low', description: '--type=HOTFIX' });
+    expect(fixOpenArgs(request)).toEqual(['-', 'Normal', '--type=BUGFIX', '--severity=low', '--description=--type=HOTFIX']);
+    expect(fixCloseArgs({ ...closeRequest, test: '--model=opus' }).at(-1)).toBe('--test=--model=opus');
+    expect(reserveArgs({ spec: SPEC, app: '--json', ep: 2 })).toEqual([SPEC, '--app=--json', '--ep=2']);
+    expect(releaseArgs({ spec: SPEC, app: '--json' })).toEqual(['release', SPEC, '--app=--json']);
   });
 });
 
@@ -83,6 +90,15 @@ describe('fixes against the real sdd-fix script', () => {
     const repo = await parallel.openFix({ spec: null, title: 'Repo thing', type: 'FIX', severity: 'low' });
     expect(repo.fix).toMatch(/^FIX-t-\d{3}$/);
     expect((await readJson('sdd/fixes.json')).fixes).toHaveLength(2);
+  });
+
+  it('keeps a description that looks like an option as text instead of changing the fix', async () => {
+    for (const description of ['--type=HOTFIX', '--severity=critical', '--cycle=cycle-01', '--json']) {
+      const opened = await parallel.openFix({ spec: SPEC, title: 'Injected', type: 'BUGFIX', severity: 'low', description });
+      const entry = (await readJson('sdd/fixes.json')).fixes.find((fix: { id: string }) => fix.id === opened.fix);
+      expect(entry).toMatchObject({ type: 'BUGFIX', severity: 'low' });
+      expect(JSON.stringify(entry) + (await readFile(path.join(root, entry.fix_document), 'utf8'))).toContain(description);
+    }
   });
 
   it('reports the script message as bad-request for an unknown spec', async () => {
@@ -160,6 +176,26 @@ describe('merge drivers and format against the real scripts', () => {
 });
 
 describe('failures', () => {
+  it('reads the per-driver states of newer kits and the plain booleans of older ones', async () => {
+    const newer = JSON.stringify({
+      repository: true,
+      drivers: { 'sdd-json': true, 'sdd-constitution': true, 'sdd-generated': false },
+      states: { 'sdd-json': 'ok', 'sdd-constitution': 'outdated', 'sdd-generated': 'missing' },
+      attributes: false,
+      node: true,
+      ok: false,
+    });
+    expect(await createParallelRunner(root, scripted(0, newer)).mergeDriversStatus()).toEqual({
+      repository: true,
+      drivers: { json: true, constitution: true, generated: false },
+      states: { json: 'ok', constitution: 'outdated', generated: 'missing' },
+      attributes: false,
+      node: true,
+    });
+    const older = JSON.stringify({ repository: true, drivers: { 'sdd-json': true, 'sdd-constitution': true, 'sdd-generated': true }, attributes: true });
+    expect(await createParallelRunner(root, scripted(0, older)).mergeDriversStatus()).toEqual({ repository: true, drivers: { json: true, constitution: true, generated: true }, attributes: true });
+  });
+
   it('turns unreadable output and unexpected exits into internal errors', async () => {
     await expect(createParallelRunner(root, scripted(0, 'nope')).mergeDriversStatus()).rejects.toMatchObject({ code: 'internal' });
     await expect(createParallelRunner(root, scripted(0, '{"drivers":{}}')).mergeDriversStatus()).rejects.toBeInstanceOf(ScriptError);

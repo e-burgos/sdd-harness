@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { resolve, join } from 'node:path';
 import { mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync, realpathSync } from 'node:fs';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
+import { promisify } from 'node:util';
 import { tmpdir } from 'node:os';
 import fs from 'fs-extra';
 
@@ -10,7 +11,10 @@ import { createSpec } from '../spec.generator.js';
 
 const REPO_ROOT = resolve(__dirname, '../../..');
 const identity = ['--model', 'claude/sonnet', '--effort', 'medium', '--agent', 'implementor-back'];
-const isolatedGit = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+const bareGit = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+const gitUser = (key: string, value: string) => ({ ...bareGit, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: key, GIT_CONFIG_VALUE_0: value });
+const isolatedGit = gitUser('github.user', 'eburgos');
+const runAsync = promisify(execFile);
 
 type Fix = {
   id: string;
@@ -23,6 +27,7 @@ type Fix = {
   status: string;
   usage: Record<string, unknown>;
   created_at: string;
+  description: string;
   justification: string;
 };
 
@@ -35,8 +40,8 @@ describe.skipIf(process.platform === 'win32')('sdd-fix.mjs (integration)', () =>
   const fixes = (): Fix[] => JSON.parse(readFileSync(file('fixes.json'), 'utf-8')).fixes;
   const git = (...args: string[]) => execFileSync('git', ['-C', ws, ...args], { encoding: 'utf-8', env: isolatedGit });
 
-  const run = (script: string, args: string[]) => {
-    const result = spawnSync('node', [join(ws, 'sdd/scripts', script), ...args], { encoding: 'utf-8', cwd: ws, env: isolatedGit });
+  const run = (script: string, args: string[], env: NodeJS.ProcessEnv = isolatedGit) => {
+    const result = spawnSync('node', [join(ws, 'sdd/scripts', script), ...args], { encoding: 'utf-8', cwd: ws, env });
     return { status: result.status, stdout: result.stdout ?? '', stderr: result.stderr ?? '', output: `${result.stdout ?? ''}${result.stderr ?? ''}` };
   };
   const fix = (...args: string[]) => run('sdd-fix.mjs', args);
@@ -142,15 +147,83 @@ describe.skipIf(process.platform === 'win32')('sdd-fix.mjs (integration)', () =>
     expect(run('sdd-use.mjs', [fixes()[0].id]).status).toBe(0);
   });
 
-  it('resolves the author from the spec or the last fix and fails when it cannot', () => {
-    expect(open('orders', 'From the spec').status).toBe(0);
-    expect(fixes()[0].author).toBe('eburgos');
-    expect(open('-', 'Repo level, author of the last fix').status).toBe(0);
-    expect(fixes()[1].id).toBe('FIX-eburgos-001');
-    fs.writeJSONSync(file('fixes.json'), { fixes: [] });
-    const none = open('-', 'Nobody');
+  it('takes the author from --author, then github.user, then the slug of user.name, never from the spec or the last fix', () => {
+    const args = ['--type', 'FIX', '--severity', 'low'];
+    expect(run('sdd-fix.mjs', ['orders', 'Explicit', ...args, '--author', 'Ana'], gitUser('github.user', 'gh-dev')).status).toBe(0);
+    expect(fixes()[0].id).toBe('FIX-ana-001-001');
+    expect(run('sdd-fix.mjs', ['orders', 'GitHub user', ...args], gitUser('github.user', 'gh-dev')).status).toBe(0);
+    expect(fixes()[1].id).toBe('FIX-gh-dev-001-001');
+    const named = run('sdd-fix.mjs', ['orders', 'User name', ...args], gitUser('user.name', 'María José Pérez'));
+    expect(named.status, named.output).toBe(0);
+    expect(fixes()[2].author).toBe('mar-a-jos-p-rez');
+    const none = run('sdd-fix.mjs', ['orders', 'Nobody', ...args], bareGit);
     expect(none.status).toBe(2);
-    expect(none.stderr).toContain('author');
+    expect(none.stderr).toContain('user.name');
+    expect(fixes()).toHaveLength(3);
+    expect(run('sdd-fix.mjs', ['orders', 'Bad author', ...args, '--author', '!!!']).status).toBe(2);
+  });
+
+  it('never replaces an unreadable fixes.json and never overwrites an existing fix document', () => {
+    expect(open('-', 'First', '--author', 'dev').status).toBe(0);
+    expect(open('-', 'Second', '--author', 'dev').status).toBe(0);
+    const broken = `${readFileSync(file('fixes.json'), 'utf-8')},\n`;
+    writeFileSync(file('fixes.json'), broken);
+    const third = open('-', 'Third', '--author', 'dev');
+    expect(third.status).toBe(2);
+    expect(third.stderr).toContain('cannot be parsed');
+    expect(readFileSync(file('fixes.json'), 'utf-8')).toBe(broken);
+    expect(existsSync(file('fixes/fix-dev-003.md'))).toBe(false);
+    fs.writeJSONSync(file('fixes.json'), { fixes: [] });
+    const clash = open('-', 'Recycled id', '--author', 'dev');
+    expect(clash.status).toBe(2);
+    expect(clash.stderr).toContain('already exists');
+    expect(readFileSync(file('fixes/fix-dev-001.md'), 'utf-8')).toContain('First');
+    expect(fixes()).toEqual([]);
+  });
+
+  it('gives four concurrent opens four distinct ids and four entries', async () => {
+    const script = join(ws, 'sdd/scripts/sdd-fix.mjs');
+    const opens = [1, 2, 3, 4].map((n) => runAsync('node', [script, 'orders', `Race ${n}`, '--type', 'FIX', '--severity', 'low'], { cwd: ws, env: isolatedGit }));
+    await Promise.all(opens);
+    const ids = fixes().map((entry) => entry.id).sort();
+    expect(ids).toEqual(['FIX-eburgos-001-001', 'FIX-eburgos-001-002', 'FIX-eburgos-001-003', 'FIX-eburgos-001-004']);
+  });
+
+  it('keeps counting after -999 with 4 digits, each id unique and valid for the schema', () => {
+    const seeded = { id: 'FIX-dev-999', author: 'dev', spec_id: null, fix_document: 'sdd/fixes/fix-dev-999.md' };
+    fs.writeJSONSync(file('fixes.json'), { fixes: [seeded] });
+    expect(open('-', 'One thousand', '--author', 'dev').status).toBe(0);
+    expect(open('-', 'One thousand one', '--author', 'dev').status).toBe(0);
+    expect(fixes().map((entry) => entry.id)).toEqual(['FIX-dev-999', 'FIX-dev-1000', 'FIX-dev-1001']);
+    const schema = JSON.parse(readFileSync(file('schemas/fixes.schema.json'), 'utf-8'));
+    const pattern = new RegExp(schema.definitions.FixEntry.properties.id.pattern);
+    expect(pattern.test('FIX-dev-1001')).toBe(true);
+    expect(pattern.test('FIX-dev-001-1000')).toBe(true);
+  });
+
+  it('reads values as values: inline --flag=value, values that look like options and a literal --json', () => {
+    const inline = open('-', 'Inline', '--author=dev', '--description=--type=HOTFIX', '--justification=--severity=critical');
+    expect(inline.status, inline.output).toBe(0);
+    expect(fixes()[0]).toMatchObject({ type: 'BUGFIX', severity: 'high', description: '--type=HOTFIX', justification: '--severity=critical' });
+    const spaced = open('-', 'Spaced', '--author', 'dev', '--description', '--json');
+    expect(spaced.status, spaced.output).toBe(0);
+    expect(spaced.stdout).toContain('Opened FIX-dev-002');
+    expect(fixes()[1].description).toBe('--json');
+  });
+
+  it('preserves the indentation and line endings of fixes.json', () => {
+    writeFileSync(file('fixes.json'), JSON.stringify({ $schema: './schemas/fixes.schema.json', fixes: [] }, null, 4).replace(/\n/g, '\r\n') + '\r\n');
+    expect(open('-', 'Format', '--author', 'dev').status).toBe(0);
+    const text = readFileSync(file('fixes.json'), 'utf-8');
+    expect(text).toContain('\r\n    "fixes": [');
+    expect(text.replace(/\r\n/g, '')).not.toContain('\n');
+  });
+
+  it('with --json prints the SDD-BIND marker alone on stderr', () => {
+    const result = open('-', 'Json', '--author', 'dev', '--json');
+    expect(result.status, result.output).toBe(0);
+    expect(JSON.parse(result.stdout).fix.id).toBe('FIX-dev-001');
+    expect(result.stderr).toMatch(/^SDD-BIND fix=FIX-dev-001 worktree=/m);
   });
 
   it('rejects bad input with exit 2 and touches nothing', () => {
@@ -208,6 +281,22 @@ describe.skipIf(process.platform === 'win32')('sdd-fix.mjs (integration)', () =>
       expect(files).toContain('src/c.ts');
       expect(files.some((name) => name.startsWith('sdd/'))).toBe(false);
       expect(fix('close', 'FIX-eburgos-001', '--commit', 'deadbeef', '--tokens', '10', ...identity).status).toBe(2);
+    });
+
+    it('rejects a commit that only touches sdd/ instead of closing with zero files', () => {
+      if (!existsSync(join(ws, '.git'))) {
+        git('init', '-q');
+        git('config', 'user.email', 't@t.t');
+        git('config', 'user.name', 't');
+      }
+      open('-', 'Only sdd', '--author', 'eburgos');
+      git('add', '-A');
+      git('commit', '-q', '-m', 'sdd only');
+      const before = readFileSync(file('fixes.json'), 'utf-8');
+      const result = fix('close', 'FIX-eburgos-001', '--commit', 'HEAD', '--tokens', '10', ...identity);
+      expect(result.status).toBe(2);
+      expect(result.stderr).toContain('only touch sdd/');
+      expect(readFileSync(file('fixes.json'), 'utf-8')).toBe(before);
     });
 
     it('exits 2 and leaves everything untouched for an unknown or already closed fix', () => {

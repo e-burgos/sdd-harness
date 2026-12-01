@@ -49,6 +49,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - El mod de Claude Code ata la sesión después de `pnpm sdd:fix` y de las tools `mcp__sdd__*`.
 - Studio mostraba las fechas sin hora un día antes en zonas horarias negativas.
+- Hallazgos de la revisión adversarial previa al release (FIX-e-burgos-023):
+  - **Registros:** `sdd:fix` y `sdd:reserve` ya no reemplazan por uno vacío un registro que no se puede
+    parsear (salen con exit 2 sin escribir) y toman un lock en el directorio común de git, así que
+    varias aperturas o reservas a la vez dan ids y rangos distintos, también entre worktrees.
+  - **Reservas:** una segunda reserva amplía el rango; los ids propios ya no figuran fuera de rango;
+    el prefijo de migración se calcula por app y reconoce Flyway; los ids citados en `consumes`
+    cuentan como usados; funciona con el kit en una subcarpeta del repo.
+  - **`sdd:fix`:** el autor sale de `--author`, `github.user` o `user.name`, nunca de la spec; acepta
+    `--flag=valor` sin reinterpretar valores; la secuencia admite 4 dígitos; conserva la indentación y
+    el fin de línea del archivo.
+  - **Merge drivers:** `constitution.md` cae al merge de texto en vez de perder filas; los arrays sin
+    identidad dan conflicto en vez de duplicar o revivir entradas; `reservations` se identifica por
+    `spec`+`app`; la ruta del driver va entre comillas y, sin `node`, se usa `git merge-file`;
+    `sdd:merge-drivers status` distingue `ok`, `outdated`, `script missing` y `missing`.
+  - **`sdd:verify`:** `--runInBand`, `-i` y `-w` cuentan como acotado; los comandos con subshell, pipe
+    o comillas sin cerrar no se tocan; `--init` siembra `--maxWorkers={max_workers}` cuando el script
+    `test` corre vitest o jest; se lee `SDD_MAX_WORKERS`; no se pisa un `NX_PARALLEL` menor del dev; el
+    reuso compara los comandos declarados.
+  - **`sdd:format`** saltea, con exit 1, los archivos que perderían datos al reescribirse.
+  - **`sdd:validate`:** el aviso de ciclo `lite` exige que `plan.md` nombre todas las tablas y
+    endpoints; avisa cuando un config de MCP no se pudo leer.
+  - **MCP `sdd`:** `project` solo resuelve a proyectos conocidos o a un worktree suyo; sin proyecto
+    por defecto se listan las tools de los catálogos conocidos; los timeouts y
+    `notifications/cancelled` detienen el árbol de procesos; el JSON va solo en `structuredContent`;
+    `tools/list` pesa un 11% menos.
+  - **Instalación de máquina:** instalaciones y reparaciones concurrentes dejan una copia completa;
+    el TOML de Codex no se duplica ni se borran tablas ajenas; `claude` corre con el home redirigido;
+    una prerelease sube a la versión final.
+  - **Atadura de sesión:** el mod de Claude Code y Studio solo atan desde las tools que atan, y
+    rechazan marcas de otro repositorio.
+  - **Studio:** las escrituras del kit se serializan por repo; los formularios pasan cada valor como
+    un solo argumento; el prefijo no anuncia el MCP si está deshabilitado.
+
+### Gemini CLI y Antigravity
+- El MCP `sdd` se registra también para Antigravity: `.agents/mcp_config.json` en el proyecto y
+  `~/.gemini/config/mcp_config.json` a nivel máquina.
+- Gemini CLI recibe un hook `SessionStart` con el estado del MCP `sdd`.
+- La regla de presupuesto de modelos mapea los tiers a los alias `flash-lite`, `flash`, `pro` y `auto`
+  de Gemini CLI, sin ids fechados.
 
 ## [0.24.1] - 2026-12-01
 

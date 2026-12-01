@@ -15,6 +15,14 @@ export function isSddMcpActive(root: string, tools: Pick<KitToolsState, 'sddMcpE
   return tools?.sddMcpEnabled !== false && existsSync(serverScript(root));
 }
 
+export function isSddMcpAnnounced(
+  root: string,
+  tools: Pick<KitToolsState, 'sddMcpEnabled'> | undefined,
+  disabledMcpServers: readonly string[],
+): boolean {
+  return !disabledMcpServers.includes(SDD_MCP_SERVER_NAME) && isSddMcpActive(root, tools);
+}
+
 export function sddMcpServer(root: string, tools: Pick<KitToolsState, 'sddMcpEnabled'> | undefined): McpServerConfig | null {
   if (!isSddMcpActive(root, tools)) return null;
   return { type: 'stdio', command: process.execPath, args: [serverScript(root)], env: { CLAUDE_PROJECT_DIR: root } };

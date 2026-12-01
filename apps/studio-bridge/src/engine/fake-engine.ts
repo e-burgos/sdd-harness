@@ -102,7 +102,7 @@ export class FakeEngine implements AgentEngine {
     const runBindTool = async (toolName = 'Bash') => {
       const toolInput: Record<string, unknown> = toolName === 'Bash' ? { command: 'pnpm sdd:use FIX-dev-001-001' } : { unit: 'FIX-dev-001-001' };
       const toolUseId = `fake-tool-${++this.counter}`;
-      const ctx = { toolName, input: toolInput, toolUseId, author: main, output: '{\n  "ok": true\n}\nSDD-BIND fix=FIX-dev-001-001 worktree=%2Ftmp' };
+      const ctx = { toolName, input: toolInput, toolUseId, author: main, output: `{\n  "ok": true\n}\nSDD-BIND fix=FIX-dev-001-001 worktree=${encodeURIComponent(input.cwd)}` };
       await cb.beforeTool?.(ctx);
       cb.emit({ type: 'tool.start', toolUseId, author: main, tool: toolName, summary: toolName === 'Bash' ? `$ ${String(toolInput.command)}` : toolName });
       cb.emit({ type: 'tool.end', toolUseId, isError: false, summary: 'ok' });

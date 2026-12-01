@@ -1,4 +1,5 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
+import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { canonicalJson } from './registry-format.mjs';
@@ -7,6 +8,13 @@ export const MACHINE_DIR_NAME = '.sdd-harness';
 export const SERVER_ENTRY = 'sdd-mcp.mjs';
 export const SERVER_META = 'server.json';
 export const DECISIONS = ['accepted', 'declined'];
+
+const LOCK_FILE = '.lock';
+const LOCK_WAIT_MS = 180000;
+const LOCK_STALE_MS = 300000;
+const LOCK_POLL_MS = 25;
+const STAGING_RE = /^server\.(?:tmp|old)(?:-(\d+)-[0-9a-f]+)?$/;
+const heldLocks = new Set();
 
 const IMPORT_RE = /(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\.{1,2}\/[^'"]+)['"]/g;
 
@@ -25,8 +33,7 @@ export function machinePaths(home = machineHome()) {
     mcpDir,
     server,
     entry: join(server, SERVER_ENTRY),
-    serverTmp: join(mcpDir, 'server.tmp'),
-    serverOld: join(mcpDir, 'server.old'),
+    lock: join(home, LOCK_FILE),
   };
 }
 
@@ -42,7 +49,7 @@ const isPlainObject = (value) => value !== null && typeof value === 'object' && 
 
 function writeAtomic(path, text) {
   mkdirSync(dirname(path), { recursive: true });
-  const tmp = `${path}.tmp-${process.pid}`;
+  const tmp = `${path}.tmp-${process.pid}-${randomBytes(4).toString('hex')}`;
   try {
     writeFileSync(tmp, text, 'utf8');
     renameSync(tmp, path);
@@ -52,14 +59,125 @@ function writeAtomic(path, text) {
   }
 }
 
-export function compareVersions(a, b) {
-  const parse = (value) => String(value ?? '0').split('-')[0].split('.').map((part) => Number.parseInt(part, 10) || 0);
-  const [left, right] = [parse(a), parse(b)];
-  for (let index = 0; index < Math.max(left.length, right.length, 3); index += 1) {
-    const delta = (left[index] ?? 0) - (right[index] ?? 0);
-    if (delta !== 0) return delta < 0 ? -1 : 1;
+function parseVersion(value) {
+  const [core, ...pre] = String(value ?? '0').split('+')[0].split('-');
+  const release = core.split('.').map((part) => Number.parseInt(part, 10) || 0);
+  return { release, prerelease: pre.length ? pre.join('-').split('.') : [] };
+}
+
+const sign = (delta) => (delta === 0 ? 0 : delta < 0 ? -1 : 1);
+const isNumeric = (part) => /^\d+$/.test(part);
+
+function compareIdentifiers(left, right) {
+  if (isNumeric(left) && isNumeric(right)) return sign(Number(left) - Number(right));
+  if (isNumeric(left) !== isNumeric(right)) return isNumeric(left) ? -1 : 1;
+  return left === right ? 0 : left < right ? -1 : 1;
+}
+
+function comparePrerelease(left, right) {
+  if (left.length === 0 || right.length === 0) return sign(right.length - left.length);
+  for (let index = 0; index < Math.min(left.length, right.length); index += 1) {
+    const order = compareIdentifiers(left[index], right[index]);
+    if (order !== 0) return order;
   }
-  return 0;
+  return sign(left.length - right.length);
+}
+
+export function compareVersions(a, b) {
+  const [left, right] = [parseVersion(a), parseVersion(b)];
+  for (let index = 0; index < Math.max(left.release.length, right.release.length, 3); index += 1) {
+    const order = sign((left.release[index] ?? 0) - (right.release[index] ?? 0));
+    if (order !== 0) return order;
+  }
+  return comparePrerelease(left.prerelease, right.prerelease);
+}
+
+const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+function processAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === 'EPERM';
+  }
+}
+
+function createLockFile(file, token) {
+  const draft = `${file}.${token}`;
+  writeFileSync(draft, token, 'utf8');
+  try {
+    linkSync(draft, file);
+    return true;
+  } catch (error) {
+    if (error.code === 'EEXIST') return false;
+    return createLockFileExclusive(file, token);
+  } finally {
+    rmSync(draft, { force: true });
+  }
+}
+
+function createLockFileExclusive(file, token) {
+  try {
+    writeFileSync(file, token, { encoding: 'utf8', flag: 'wx' });
+    return true;
+  } catch (error) {
+    if (error.code === 'EEXIST') return false;
+    throw error;
+  }
+}
+
+function lockIsStale(file) {
+  try {
+    const owner = Number.parseInt(readFileSync(file, 'utf8'), 10);
+    const age = Date.now() - statSync(file).mtimeMs;
+    return age > LOCK_STALE_MS || (Number.isInteger(owner) && !processAlive(owner));
+  } catch {
+    return false;
+  }
+}
+
+function discardLock(file) {
+  const parked = `${file}.stale-${process.pid}-${randomBytes(4).toString('hex')}`;
+  try {
+    renameSync(file, parked);
+    rmSync(parked, { force: true });
+  } catch {
+    return;
+  }
+}
+
+function acquireLock(file, token) {
+  mkdirSync(dirname(file), { recursive: true });
+  const deadline = Date.now() + LOCK_WAIT_MS;
+  while (!createLockFile(file, token)) {
+    if (lockIsStale(file)) discardLock(file);
+    else if (Date.now() > deadline) throw new Error(`${file} is held by another sdd install — try again, or delete it if none is running`);
+    else pause(LOCK_POLL_MS);
+  }
+}
+
+function releaseLock(file, token) {
+  try {
+    if (readFileSync(file, 'utf8') === token) rmSync(file, { force: true });
+  } catch {
+    return;
+  }
+}
+
+export function withMachineLock(home, action) {
+  const file = machinePaths(home).lock;
+  if (heldLocks.has(file)) return action();
+  const token = `${process.pid}-${randomBytes(6).toString('hex')}`;
+  acquireLock(file, token);
+  heldLocks.add(file);
+  try {
+    return action();
+  } finally {
+    heldLocks.delete(file);
+    releaseLock(file, token);
+  }
 }
 
 export function readMachineConfig(home = machineHome()) {
@@ -74,6 +192,10 @@ export function readMachineConfig(home = machineHome()) {
 }
 
 export function writeMachineConfig(home, patch) {
+  withMachineLock(home, () => writeMachineConfigLocked(home, patch));
+}
+
+function writeMachineConfigLocked(home, patch) {
   const next = { ...readMachineConfig(home).doc };
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) delete next[key];
@@ -125,44 +247,96 @@ export function installedServer(home = machineHome()) {
 }
 
 export function installServer(fromScriptsDir, { home = machineHome(), kitVersion = null } = {}) {
+  return withMachineLock(home, () => installServerLocked(fromScriptsDir, home, kitVersion));
+}
+
+function installServerLocked(fromScriptsDir, home, kitVersion) {
   const paths = machinePaths(home);
   const version = sourceKitVersion(fromScriptsDir, kitVersion) ?? '0.0.0';
+  const files = serverFiles(fromScriptsDir);
   const current = installedServer(home);
-  if (current.installed && compareVersions(version, current.version ?? '0.0.0') <= 0) {
+  const order = current.installed ? compareVersions(version, current.version ?? '0.0.0') : 1;
+  if (order < 0 || (order === 0 && isCompleteCopy(fromScriptsDir, files, paths.server))) {
     return { action: 'kept', version: current.version ?? version };
   }
-  rmSync(paths.serverTmp, { recursive: true, force: true });
-  rmSync(paths.serverOld, { recursive: true, force: true });
+  sweepStaging(paths.mcpDir);
+  swapIn(paths, stageServer(fromScriptsDir, files, version, paths.mcpDir));
+  writeMachineConfig(home, { server_version: version });
+  return { action: installAction(current.installed, order), version };
+}
+
+const installAction = (installed, order) => (!installed ? 'installed' : order === 0 ? 'repaired' : 'upgraded');
+
+function fileHash(path) {
+  return createHash('sha256').update(readFileSync(path)).digest('hex');
+}
+
+function isCompleteCopy(fromScriptsDir, files, serverDir) {
   try {
-    for (const file of serverFiles(fromScriptsDir)) {
-      const target = join(paths.serverTmp, file);
+    return files.every((file) => fileHash(join(fromScriptsDir, file)) === fileHash(join(serverDir, file)));
+  } catch {
+    return false;
+  }
+}
+
+const stagingDir = (mcpDir, kind) => join(mcpDir, `server.${kind}-${process.pid}-${randomBytes(4).toString('hex')}`);
+
+const isAbandoned = (pid) => !pid || Number(pid) === process.pid || !processAlive(Number(pid));
+
+function sweepStaging(mcpDir) {
+  let names = [];
+  try {
+    names = readdirSync(mcpDir);
+  } catch {
+    return;
+  }
+  for (const name of names) {
+    const match = STAGING_RE.exec(name);
+    if (match && isAbandoned(match[1])) rmSync(join(mcpDir, name), { recursive: true, force: true });
+  }
+}
+
+function stageServer(fromScriptsDir, files, version, mcpDir) {
+  const staging = stagingDir(mcpDir, 'tmp');
+  try {
+    for (const file of files) {
+      const target = join(staging, file);
       mkdirSync(dirname(target), { recursive: true });
       copyFileSync(join(fromScriptsDir, file), target);
     }
-    writeFileSync(join(paths.serverTmp, SERVER_META), canonicalJson({ kit_version: version }), 'utf8');
-    const existed = existsSync(paths.server);
-    if (existed) renameSync(paths.server, paths.serverOld);
-    try {
-      renameSync(paths.serverTmp, paths.server);
-    } catch (error) {
-      if (existed) renameSync(paths.serverOld, paths.server);
-      throw error;
-    }
-    rmSync(paths.serverOld, { recursive: true, force: true });
+    writeFileSync(join(staging, SERVER_META), canonicalJson({ kit_version: version }), 'utf8');
+    return staging;
   } catch (error) {
-    rmSync(paths.serverTmp, { recursive: true, force: true });
+    rmSync(staging, { recursive: true, force: true });
     throw error;
   }
-  writeMachineConfig(home, { server_version: version });
-  return { action: current.installed ? 'upgraded' : 'installed', version };
+}
+
+function swapIn(paths, staging) {
+  const retired = stagingDir(paths.mcpDir, 'old');
+  const existed = existsSync(paths.server);
+  try {
+    if (existed) renameSync(paths.server, retired);
+    try {
+      renameSync(staging, paths.server);
+    } catch (error) {
+      if (existed) renameSync(retired, paths.server);
+      throw error;
+    }
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
+  }
+  rmSync(retired, { recursive: true, force: true });
 }
 
 export function removeServer(home = machineHome()) {
-  const paths = machinePaths(home);
-  const existed = existsSync(paths.mcpDir);
-  rmSync(paths.mcpDir, { recursive: true, force: true });
-  if (existsSync(paths.config)) writeMachineConfig(home, { server_version: undefined });
-  return existed;
+  return withMachineLock(home, () => {
+    const paths = machinePaths(home);
+    const existed = existsSync(paths.mcpDir);
+    rmSync(paths.mcpDir, { recursive: true, force: true });
+    if (existsSync(paths.config)) writeMachineConfig(home, { server_version: undefined });
+    return existed;
+  });
 }
 
 function normalizeEntry(entry) {
@@ -198,7 +372,9 @@ export function recordProject(repo, { home = machineHome(), now = new Date() } =
     kit_version: kit.kit_version,
     last_seen: now.toISOString(),
   };
-  const others = readProjects(home).filter((item) => item.path !== root);
-  writeAtomic(machinePaths(home).projects, canonicalJson({ projects: [...others, entry] }));
-  return entry;
+  return withMachineLock(home, () => {
+    const others = readProjects(home).filter((item) => item.path !== root && isAbsolute(item.path) && existsSync(item.path));
+    writeAtomic(machinePaths(home).projects, canonicalJson({ projects: [...others, entry] }));
+    return entry;
+  });
 }

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -34,7 +35,16 @@ describe('mcp-machine: rutas y decisión', () => {
     expect(machine.compareVersions('0.26.0', '0.25.9')).toBe(1);
     expect(machine.compareVersions('0.9.0', '0.10.0')).toBe(-1);
     expect(machine.compareVersions('1.0', '1.0.0')).toBe(0);
-    expect(machine.compareVersions('0.26.0-rc.1', '0.26.0')).toBe(0);
+  });
+
+  it('ordena las prerelease por precedencia semver', () => {
+    expect(machine.compareVersions('0.26.0-rc.1', '0.26.0')).toBe(-1);
+    expect(machine.compareVersions('0.26.0', '0.26.0-rc.1')).toBe(1);
+    expect(machine.compareVersions('0.26.0-alpha', '0.26.0-alpha.1')).toBe(-1);
+    expect(machine.compareVersions('0.26.0-beta.2', '0.26.0-beta.11')).toBe(-1);
+    expect(machine.compareVersions('0.26.0-rc.1', '0.26.0-beta.11')).toBe(1);
+    expect(machine.compareVersions('0.26.0-rc.1', '0.25.9')).toBe(1);
+    expect(machine.compareVersions('0.26.0+build.5', '0.26.0')).toBe(0);
   });
 
   describe('config.json', () => {
@@ -140,6 +150,61 @@ describe('mcp-machine: copia versionada del servidor', () => {
     expect(machine.installServer(bare, { home, kitVersion: '0.27.0' }).action).toBe('installed');
   });
 
+  it('con la misma versión, una copia incompleta o alterada se reinstala y los restos de procesos muertos se barren', () => {
+    machine.installServer(scripts, { home });
+    rmSync(join(home, 'mcp', 'server', 'lib', 'b.mjs'));
+    expect(machine.installServer(scripts, { home })).toEqual({ action: 'repaired', version: '0.25.0' });
+    expect(existsSync(join(home, 'mcp', 'server', 'lib', 'b.mjs'))).toBe(true);
+
+    writeFileSync(join(home, 'mcp', 'server', 'lib', 'a.mjs'), 'export const tampered = 1;\n');
+    expect(machine.installServer(scripts, { home }).action).toBe('repaired');
+    expect(machine.installServer(scripts, { home }).action).toBe('kept');
+
+    mkdirSync(join(home, 'mcp', 'server.tmp-999999-abcd'), { recursive: true });
+    mkdirSync(join(home, 'mcp', 'server.old'), { recursive: true });
+    mkdirSync(join(home, 'mcp', `server.tmp-${process.pid}-beef`), { recursive: true });
+    rmSync(join(home, 'mcp', 'server', 'lib', 'c.mjs'));
+    machine.installServer(scripts, { home });
+    expect(readdirSync(join(home, 'mcp')).sort()).toEqual(['server']);
+  });
+
+  it('recupera el lock que dejó un proceso muerto y no deja el suyo', () => {
+    write(join(home, '.lock'), '999999-dead');
+    expect(machine.installServer(scripts, { home }).action).toBe('installed');
+    expect(existsSync(join(home, '.lock'))).toBe(false);
+    expect(readdirSync(home).filter((name) => name.startsWith('.lock'))).toEqual([]);
+  });
+
+  it('veinte instalaciones y registros en paralelo desde dos kits dejan una copia completa y los dos proyectos', async () => {
+    const other = kit('kit-twin', '0.25.0', 'twin');
+    const projects = ['p-one', 'p-two'].map((name) => {
+      const root = join(work, name);
+      write(join(root, 'sdd', 'global.json'), JSON.stringify({ project: name }));
+      write(join(root, 'sdd', 'kit.json'), JSON.stringify({ kit_version: '0.25.0' }));
+      return root;
+    });
+    const url = pathToFileURL(join(SCRIPTS, 'lib', 'mcp-machine.mjs')).href;
+    const script = `const m = await import(process.argv[1]); m.installServer(process.argv[2], { home: process.argv[3] }); m.recordProject(process.argv[4], { home: process.argv[3] }); m.writeMachineConfig(process.argv[3], { ['k' + process.argv[5]]: 1 });`;
+    const runs = Array.from({ length: 20 }, (_, index) =>
+      new Promise<number | null>((done) => {
+        const child = spawn(process.execPath, ['--input-type=module', '-e', script, url, index % 2 ? other : scripts, home, projects[index % 2]!, String(index)], { stdio: 'ignore' });
+        child.on('exit', (code) => done(code));
+      }),
+    );
+    expect(await Promise.all(runs)).toEqual(Array(20).fill(0));
+
+    const server = join(home, 'mcp', 'server');
+    const source = readFileSync(join(server, 'sdd-mcp.mjs'), 'utf8').includes("'twin'") ? other : scripts;
+    for (const file of machine.serverFiles(source) as string[]) {
+      expect(readFileSync(join(server, file), 'utf8'), file).toBe(readFileSync(join(source, file), 'utf8'));
+    }
+    expect(readdirSync(join(home, 'mcp'))).toEqual(['server']);
+    expect(JSON.parse(readFileSync(join(home, 'projects.json'), 'utf8')).projects.map((entry: Json) => entry.name).sort()).toEqual(['p-one', 'p-two']);
+    const config = JSON.parse(readFileSync(join(home, 'config.json'), 'utf8'));
+    expect(Object.keys(config).filter((key) => /^k\d+$/.test(key))).toHaveLength(20);
+    expect(existsSync(join(home, '.lock'))).toBe(false);
+  });
+
   it('removeServer borra la copia y la versión registrada, pero no la decisión', () => {
     machine.setDecision(home, 'accepted');
     machine.installServer(scripts, { home });
@@ -180,6 +245,14 @@ describe('mcp-machine: registro de proyectos', () => {
     expect(doc.projects.map((entry: Json) => entry.name).sort()).toEqual(['one', 'two']);
     expect(doc.projects.find((entry: Json) => entry.name === 'one').last_seen).toBe('2026-12-02T10:00:00.000Z');
     expect(readFileSync(join(home, 'projects.json'), 'utf8')).toBe(`${JSON.stringify(doc, null, 2)}\n`);
+  });
+
+  it('al escribir purga las entradas cuya ruta ya no existe', () => {
+    const one = project('one');
+    write(join(home, 'projects.json'), JSON.stringify({ projects: [{ name: 'gone', path: join(work, 'gone') }, { name: 'rel', path: 'relative/path' }, { name: 'one', path: one }] }));
+    machine.recordProject(project('two'), { home });
+    const names = JSON.parse(readFileSync(join(home, 'projects.json'), 'utf8')).projects.map((entry: Json) => entry.name);
+    expect(names).toEqual(['one', 'two']);
   });
 
   it('no registra carpetas que no son un repo con kit instalado', () => {
@@ -251,7 +324,7 @@ exit 64
 
   it('sin ningún arnés en la máquina todo es absent y no se escribe nada', () => {
     const results = harness.registerUser(ctx(process.platform, join(work, 'empty')));
-    expect(results.map((item: Json) => [item.harness, item.state])).toEqual([['claude', 'absent'], ['gemini', 'absent'], ['vscode', 'absent'], ['codex', 'absent']]);
+    expect(results.map((item: Json) => [item.harness, item.state])).toEqual([['claude', 'absent'], ['gemini', 'absent'], ['antigravity', 'absent'], ['vscode', 'absent'], ['codex', 'absent']]);
     expect(existsSync(join(userHome, '.gemini'))).toBe(false);
     expect(claudeCalls()).toEqual([]);
   });
@@ -294,6 +367,88 @@ exit 64
       expect(result.state).toBe('broken');
       expect(result.detail).toContain('claude mcp add failed');
     });
+
+    const scopedClaude = (addReply: string, removeReply: string) => `#!/bin/sh
+printf '%s|%s|%s|%s|%s\\n' "$*" "$PWD" "$HOME" "$USERPROFILE" "$CLAUDE_CONFIG_DIR" >> "$FAKE_CLAUDE_LOG"
+if [ "$1" = "--version" ]; then exit 0; fi
+if [ "$1 $2" = "mcp get" ]; then
+  if [ -f "$PWD/.mcp.json" ]; then printf 'sdd:\\n  Scope: Project config (shared via .mcp.json)\\n  Args: sdd/scripts/sdd-mcp.mjs\\n'; exit 0; fi
+  [ -f "$FAKE_CLAUDE_STATE" ] || { echo "No MCP server found with name: sdd" >&2; exit 1; }
+  printf 'sdd:\\n  Scope: User config (available in all your projects)\\n  Args: %s\\n' "$(cat "$FAKE_CLAUDE_STATE")"; exit 0
+fi
+if [ "$1 $2" = "mcp add" ]; then ${addReply}; fi
+if [ "$1 $2" = "mcp remove" ]; then ${removeReply}; fi
+exit 64
+`;
+    const fields = () => claudeCalls().map((line) => line.split('|'));
+
+    it('corre claude desde la carpeta de máquina (fuera de cualquier proyecto) y con el home redirigido', () => {
+      write(join(bin, 'claude'), scopedClaude('printf "%s" "$8" > "$FAKE_CLAUDE_STATE"; exit 0', 'rm -f "$FAKE_CLAUDE_STATE"; exit 0'));
+      mkdirSync(machineDir, { recursive: true });
+      const context = harness.makeContext({
+        platform: process.platform,
+        env: { PATH: `${bin}:/usr/bin:/bin`, HOME: '/real/home', CLAUDE_CONFIG_DIR: '/real/home/.claude', SDD_USER_HOME: userHome, SDD_HARNESS_HOME: machineDir, FAKE_CLAUDE_LOG: log, FAKE_CLAUDE_STATE: state },
+      });
+      expect(byId(harness.registerUser(context), 'claude')).toMatchObject({ state: 'registered', changed: true });
+      for (const [, cwd, home, profile, configDir] of fields()) {
+        expect(realpathSync(cwd!)).toBe(realpathSync(machineDir));
+        expect([home, profile, configDir]).toEqual([userHome, userHome, join(userHome, '.claude')]);
+      }
+      expect(byId(harness.unregisterUser(context), 'claude')).toMatchObject({ state: 'missing', changed: true });
+
+      rmSync(log);
+      harness.userStates(ctx());
+      expect(fields().every((row) => row[4] === '')).toBe(true);
+    });
+
+    it('un "already exists" de claude mcp add cuenta como registrado solo si la entrada de usuario es la del kit', () => {
+      write(join(bin, 'claude'), scopedClaude('echo "MCP server sdd already exists in user config" >&2; exit 1', 'exit 0'));
+      write(join(userHome, '.claude.json'), JSON.stringify({ mcpServers: { sdd: { type: 'stdio', command: 'node', args: [entry()] } } }));
+      expect(byId(harness.registerUser(ctx()), 'claude')).toEqual({ harness: 'claude', state: 'registered' });
+
+      write(join(userHome, '.claude.json'), JSON.stringify({ mcpServers: { sdd: { command: 'python', args: ['x.py'] } } }));
+      const foreign = byId(harness.registerUser(ctx()), 'claude');
+      expect(foreign.state).toBe('broken');
+      expect(foreign.detail).toContain('already has');
+    });
+
+    it('si claude mcp remove falla por otra cosa que «not found» avisa que el servidor debe quedarse', () => {
+      write(state, entry());
+      write(join(bin, 'claude'), scopedClaude('exit 0', 'echo "EACCES: permission denied" >&2; exit 1'));
+      expect(byId(harness.unregisterUser(ctx()), 'claude')).toMatchObject({ state: 'broken', keepsServer: true });
+
+      write(join(bin, 'claude'), scopedClaude('exit 0', 'echo "No MCP server found with name: sdd" >&2; exit 1'));
+      expect(byId(harness.unregisterUser(ctx()), 'claude')).toEqual({ harness: 'claude', state: 'missing' });
+    });
+  });
+
+  describe('Windows', () => {
+    it('invoca claude.cmd por cmd.exe escapando los metacaracteres y claude.exe sin shell', () => {
+      const winBin = join(work, 'win bin');
+      write(join(winBin, 'claude.cmd'), '@echo off\r\n');
+      const args = ['mcp', 'add', '--', 'node', 'C:\\Users\\Ana & Juan\\100%\\x^y|z.mjs'];
+      const invocation = harness.claudeInvocation(harness.makeContext({ platform: 'win32', env: { Path: `C:\\nope;${winBin}`, ComSpec: 'C:\\Windows\\cmd.exe' } }), args);
+      expect(invocation.command).toBe('C:\\Windows\\cmd.exe');
+      expect(invocation.options).toEqual({ windowsVerbatimArguments: true });
+      expect(invocation.args.slice(0, 3)).toEqual(['/d', '/s', '/c']);
+      const line = invocation.args[3] as string;
+      expect(line).toContain('^^^"C:\\Users\\Ana^^^ ^^^&^^^ Juan\\100^^^%\\x^^^^y^^^|z.mjs^^^"');
+      expect(line.replace(/\^./g, '')).not.toMatch(/[&|%]/);
+
+      write(join(winBin, 'claude.exe'), '');
+      const direct = harness.claudeInvocation(harness.makeContext({ platform: 'win32', env: { PATH: winBin } }), args);
+      expect(direct).toEqual({ command: join(winBin, 'claude.exe'), args, options: {} });
+      expect(harness.claudeInvocation(harness.makeContext({ platform: 'win32', env: { PATH: join(work, 'none') } }), args)).toBeNull();
+    });
+
+    it('con SDD_USER_HOME el directorio de VS Code sale del home redirigido antes que de %APPDATA%', () => {
+      const redirected = join(userHome, 'AppData', 'Roaming', 'Code', 'User');
+      mkdirSync(redirected, { recursive: true });
+      const context = harness.makeContext({ platform: 'win32', env: { PATH: join(work, 'none'), SDD_USER_HOME: userHome, SDD_HARNESS_HOME: machineDir, APPDATA: join(work, 'real-appdata') } });
+      expect(byId(harness.registerUser(context), 'vscode')).toMatchObject({ state: 'registered', changed: true });
+      expect(existsSync(join(redirected, 'mcp.json'))).toBe(true);
+      expect(existsSync(join(work, 'real-appdata'))).toBe(false);
+    });
   });
 
   describe('Gemini CLI / Antigravity', () => {
@@ -327,6 +482,40 @@ exit 64
       write(settings(), JSON.stringify({ mcpServers: { sdd: { command: 'mine' } } }));
       expect(byId(harness.registerUser(ctx()), 'gemini').state).toBe('broken');
       expect(JSON.parse(readFileSync(settings(), 'utf8')).mcpServers.sdd).toEqual({ command: 'mine' });
+    });
+
+    const antigravityConfig = () => join(userHome, '.gemini', 'config', 'mcp_config.json');
+
+    it('Antigravity: sin ~/.gemini/config ni ~/.gemini/antigravity queda absent aunque exista ~/.gemini', () => {
+      mkdirSync(join(userHome, '.gemini'), { recursive: true });
+      expect(byId(harness.registerUser(ctx()), 'antigravity').state).toBe('absent');
+      expect(existsSync(antigravityConfig())).toBe(false);
+    });
+
+    it('Antigravity: registra en ~/.gemini/config/mcp_config.json conservando el resto, idempotente y reversible', () => {
+      write(antigravityConfig(), JSON.stringify({ mcpServers: { other: { serverUrl: 'https://x' } }, extra: 1 }));
+      expect(byId(harness.registerUser(ctx()), 'antigravity')).toMatchObject({ state: 'registered', changed: true });
+      const doc = JSON.parse(readFileSync(antigravityConfig(), 'utf8'));
+      expect(doc.extra).toBe(1);
+      expect(doc.mcpServers.sdd).toEqual({ command: 'node', args: [entry()] });
+      expect(byId(harness.registerUser(ctx()), 'antigravity').changed).toBeUndefined();
+      expect(byId(harness.userStates(ctx()), 'antigravity').state).toBe('registered');
+      expect(byId(harness.unregisterUser(ctx()), 'antigravity')).toMatchObject({ state: 'missing', changed: true });
+      expect(JSON.parse(readFileSync(antigravityConfig(), 'utf8'))).toEqual({ mcpServers: { other: { serverUrl: 'https://x' } }, extra: 1 });
+    });
+
+    it('Antigravity: con solo ~/.gemini/antigravity crea config/mcp_config.json; los rotos y los propios quedan intactos', () => {
+      mkdirSync(join(userHome, '.gemini', 'antigravity'), { recursive: true });
+      expect(byId(harness.registerUser(ctx()), 'antigravity').state).toBe('registered');
+      expect(existsSync(antigravityConfig())).toBe(true);
+
+      write(antigravityConfig(), '{ // comment\n "mcpServers": {} }');
+      expect(byId(harness.registerUser(ctx()), 'antigravity').state).toBe('broken');
+      expect(readFileSync(antigravityConfig(), 'utf8')).toBe('{ // comment\n "mcpServers": {} }');
+
+      write(antigravityConfig(), JSON.stringify({ mcpServers: { sdd: { command: 'mine' } } }));
+      expect(byId(harness.registerUser(ctx()), 'antigravity').state).toBe('broken');
+      expect(JSON.parse(readFileSync(antigravityConfig(), 'utf8')).mcpServers.sdd).toEqual({ command: 'mine' });
     });
   });
 
@@ -419,6 +608,67 @@ exit 64
       expect(readFileSync(config(), 'utf8')).toBe(`a = 1\r\n\r\n[mcp_servers.sdd]\r\ncommand = "node"\r\nargs = ["${entry()}"]\r\n`);
       harness.unregisterUser(ctx());
       expect(readFileSync(config(), 'utf8')).toBe('a = 1\r\n');
+    });
+
+    it.each([
+      ['tabla inline bajo [mcp_servers]', 'model = "o3"\n\n[mcp_servers]\nsdd = { command = "python", args = ["x.py"] }\n'],
+      ['claves punteadas en la raíz', 'mcp_servers.sdd.command = "python"\n'],
+      ['clave citada punteada bajo [mcp_servers]', '[mcp_servers]\n"sdd".command = "python"\n'],
+      ['mcp_servers como tabla inline', 'mcp_servers = { other = { command = "x" } }\n'],
+      ['encabezado con comentario y bloque ajeno', '[mcp_servers.sdd] # mine\ncommand = "python"\n'],
+      ['bloque duplicado', '[mcp_servers.sdd]\ncommand = "a"\n[mcp_servers."sdd"]\ncommand = "b"\n'],
+      ['array de tablas', '[[mcp_servers.sdd]]\ncommand = "a"\n'],
+    ])('detecta sdd en cualquier forma (%s): broken con pista y sin escribir', (_name, text) => {
+      write(config(), text);
+      for (const action of ['registerUser', 'unregisterUser', 'userStates']) {
+        const outcome = byId(harness[action](ctx()), 'codex');
+        expect(outcome.state, action).toBe('broken');
+        expect(outcome.detail).toContain('kept as is');
+      }
+      expect(readFileSync(config(), 'utf8')).toBe(text);
+    });
+
+    it('reconoce la entrada propia con encabezado comentado, con espacios o citado y no la duplica', () => {
+      const args = `args = ["${entry()}"]`;
+      for (const header of ['[mcp_servers.sdd]  # kit', '  [ mcp_servers . "sdd" ]', "[mcp_servers.'sdd']"]) {
+        const text = `a = 1\n\n${header}\ncommand = "node"\n${args}\n`;
+        write(config(), text);
+        expect(byId(harness.registerUser(ctx()), 'codex')).toEqual({ harness: 'codex', state: 'registered' });
+        expect(readFileSync(config(), 'utf8')).toBe(text);
+      }
+      expect(byId(harness.unregisterUser(ctx()), 'codex').state).toBe('missing');
+      expect(readFileSync(config(), 'utf8')).toBe('a = 1\n');
+    });
+
+    it('una línea de un array multilínea no se toma por encabezado de tabla', () => {
+      const text = 'servers = [\n  ["mcp_servers"]\n]\nsdd = 1\n';
+      write(config(), text);
+      expect(byId(harness.registerUser(ctx()), 'codex')).toMatchObject({ state: 'registered', changed: true });
+      expect(readFileSync(config(), 'utf8')).toBe(`${text}\n${block()}`);
+    });
+
+    it('al quitar se detiene en un encabezado indentado y conserva comentarios del siguiente bloque', () => {
+      const own = `[mcp_servers.sdd]\ncommand = "node"\nargs = ["${entry()}"]\n`;
+      write(config(), `${own}  [profiles.work]\n  model = "o3"\n`);
+      harness.unregisterUser(ctx());
+      expect(readFileSync(config(), 'utf8')).toBe('  [profiles.work]\n  model = "o3"\n');
+
+      write(config(), `${own}\n# my profile, keep!\n[profiles.work]\nmodel = "o3"\n`);
+      harness.unregisterUser(ctx());
+      expect(readFileSync(config(), 'utf8')).toBe('\n# my profile, keep!\n[profiles.work]\nmodel = "o3"\n');
+
+      const foreignKey = `${own}keep = 1\n[profiles.work]\n`;
+      write(config(), foreignKey);
+      expect(byId(harness.unregisterUser(ctx()), 'codex').state).toBe('broken');
+      expect(readFileSync(config(), 'utf8')).toBe(foreignKey);
+    });
+
+    it('actualiza la entrada propia que apunta a otra copia de máquina, conservando CRLF', () => {
+      const stale = 'a = 1\r\n\r\n[mcp_servers.sdd]\r\ncommand = "node"\r\nargs = ["/old/home/.sdd-harness/mcp/server/sdd-mcp.mjs"]\r\n';
+      write(config(), stale);
+      expect(byId(harness.userStates(ctx()), 'codex').state).toBe('missing');
+      expect(byId(harness.registerUser(ctx()), 'codex')).toMatchObject({ state: 'registered', changed: true });
+      expect(readFileSync(config(), 'utf8')).toBe(stale.replace('/old/home/.sdd-harness/mcp/server/sdd-mcp.mjs', entry()));
     });
   });
 });

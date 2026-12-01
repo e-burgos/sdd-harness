@@ -946,6 +946,11 @@ export const UI = {
         command: null as string | null,
       },
       {
+        title: 'Kit › MCP sdd',
+        body: 'La vista Kit › MCP sdd muestra el estado del servidor MCP del kit: si está registrado en este proyecto (Claude Code, VS Code y Gemini) con un interruptor para prenderlo o apagarlo, si el servidor responde con su versión y cantidad de tools, y la instalación de esta máquina (decisión, versión, proyectos conocidos y registro por arnés de usuario). Desde ahí registrás, reparás o instalás en la máquina; sin conexión con el puente muestra lo último leído y desactiva las acciones. Los agentes de Studio usan este mismo MCP.',
+        command: null as string | null,
+      },
+      {
         title: 'Seguridad',
         body: 'El puerto es sólo local (127.0.0.1) y cada arranque genera un token nuevo. Las acciones piden tu aprobación según el modo de permisos del hilo (en "aceptar ediciones" las ediciones se aceptan solas), y las ediciones de código siempre pasan por el SPEC GATE del kit. La web nunca ve credenciales.',
         command: null as string | null,

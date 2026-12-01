@@ -52,6 +52,14 @@
           "type": "boolean",
           "description": "true → el comando modifica registros o archivos del repo; la tool lo dice en su descripción y no es de solo lectura."
         },
+        "destructive": {
+          "type": "boolean",
+          "description": "true → el comando borra estado (reservas, registros); la tool lo anuncia con destructiveHint. Opcional: por defecto false."
+        },
+        "inline_flags": {
+          "type": "boolean",
+          "description": "true → el script acepta `--flag=valor`: el servidor pasa cada flag como un único token y acepta valores de flag que empiezan con `-`. Opcional: sin él, `--flag valor` y se rechaza el `-` inicial."
+        },
         "binds": {
           "type": "boolean",
           "description": "true → la salida puede traer la marca SDD-BIND con la que el mod de Claude Code ata la sesión."
@@ -84,7 +92,7 @@
         },
         "kind": {
           "enum": ["positional", "flag", "switch"],
-          "description": "positional → va en orden; flag → `--<flag ?? name> <valor>`; switch → `--<flag ?? name>` si es true."
+          "description": "positional → va en orden; flag → `--<flag ?? name> <valor>` (o `--<flag ?? name>=<valor>` con `inline_flags`); switch → `--<flag ?? name>` si es true."
         },
         "flag": {
           "type": "string",

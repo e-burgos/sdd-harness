@@ -63,11 +63,14 @@ const USAGE = `Usage: pnpm sdd:verify <app> quick [--files a,b] [--unit TASK-NNN
   full       per-block commands; full_exclusive entries take the machine lease
   --reuse    (full) reuse a green full result when only sdd/ changed since its commit
   --spec <spec-id|slug> --cycle cycle-XX   pick the cycle that stores the result
-  --maxWorkers N   cap on parallel workers (also --max-workers); precedence: flag, then
-             sdd/global.json verify.max_workers, then half of the CPUs. Per command: {max_workers}
-             is replaced; vitest/jest get --maxWorkers=N; nx run-many|affected get --parallel=N;
-             any other command is left alone and listed in one warning. Children also receive
-             SDD_MAX_WORKERS and NX_PARALLEL. The cap is printed and saved as max_workers.
+  --maxWorkers N   cap on parallel workers (also --max-workers); precedence: flag, then the
+             SDD_MAX_WORKERS env var, then sdd/global.json verify.max_workers, then half of the
+             CPUs. Per command: {max_workers} is replaced; vitest/jest get --maxWorkers=N (jest
+             with --runInBand/-i/-w is left as is); nx run-many|affected get --parallel=N; a
+             command with a subshell, a pipe or the runner inside quotes, and any other command,
+             is left alone and listed in one warning. Children also receive SDD_MAX_WORKERS and
+             NX_PARALLEL (never above a value already set). The cap is printed and saved as
+             max_workers; --reuse compares the commands as declared in sdd/verify.json.
   --verbose  stream the full output   --json  print only the result object
   --init     seed sdd/verify.json for subprojects without an entry
 
@@ -179,11 +182,11 @@ function loadResults(appDir) {
     .map((name) => ({ ...readJson(join(appDir, name)), file: join(appDir, name) }));
 }
 
-function findReusable(appDir, appId, state, commands) {
+function findReusable(appDir, appId, state, declared) {
   const dirtyNow = dirtyPaths();
   for (const previous of pickReusableCandidates(loadResults(appDir), appId)) {
     const changedSincePrevious = previous.commit ? changedBetween(previous.commit) : null;
-    if (state.commit && canReuse(previous, { app: appId, changedSincePrevious, dirtyNow, prefix: state.prefix, commands })) return previous;
+    if (state.commit && canReuse(previous, { app: appId, changedSincePrevious, dirtyNow, prefix: state.prefix, commands: declared })) return previous;
   }
   return null;
 }
@@ -201,6 +204,7 @@ let activeChild = null;
 let shuttingDown = false;
 let releaseLease = null;
 const TERM_GRACE_MS = 5000;
+const KILL_CONFIRM_MS = 3000;
 
 function childPidsOf(pid) {
   const run = spawnSync('pgrep', ['-P', String(pid)], { encoding: 'utf8' });
@@ -217,6 +221,13 @@ function signalQuietly(pid, signal) {
 
 const pause = (ms) => new Promise((resolvePause) => setTimeout(resolvePause, ms));
 
+async function waitUntil(done, ms) {
+  const deadline = Date.now() + ms;
+  while (Date.now() < deadline && !done()) await pause(50);
+}
+
+const treeGone = (pids) => () => activeChild === null && !pids.some(isPidAlive);
+
 async function terminateActiveTree() {
   const pid = activeChild?.pid;
   if (!pid) return;
@@ -226,10 +237,10 @@ async function terminateActiveTree() {
   }
   const tree = [...descendantsOf(pid, childPidsOf), pid];
   for (const target of tree) signalQuietly(target, 'SIGTERM');
-  const deadline = Date.now() + TERM_GRACE_MS;
-  while (Date.now() < deadline && !(activeChild === null && !tree.some(isPidAlive))) await pause(50);
+  await waitUntil(treeGone(tree), TERM_GRACE_MS);
   const survivors = [...new Set([...tree, ...(activeChild ? descendantsOf(pid, childPidsOf) : [])])].filter(isPidAlive);
   for (const target of survivors) signalQuietly(target, 'SIGKILL');
+  await waitUntil(treeGone(survivors), KILL_CONFIRM_MS);
 }
 
 async function shutdown(code) {
@@ -281,18 +292,26 @@ function runCommand(command, logPath, env) {
   });
 }
 
-async function runLevel({ commands, files, logDir, label, env }) {
+const declaredField = (declared, command) => (declared === command ? {} : { declared });
+
+async function runLevel({ commands, declared, files, logDir, label, env }) {
   const results = [];
   for (const [index, template] of commands.entries()) {
     const expanded = expandFiles(template, files);
     if (expanded === null) {
-      results.push({ command: template, exit_code: 0, duration_ms: 0, skipped: true });
+      results.push({ command: template, ...declaredField(declared[index], template), exit_code: 0, duration_ms: 0, skipped: true });
       say(commandLine(results[results.length - 1]));
       continue;
     }
     const logPath = join(logDir, `${label}-${index + 1}.log`);
     const outcome = await runCommand(expanded, logPath, env);
-    const result = { command: expanded, exit_code: outcome.exit_code, duration_ms: outcome.duration_ms, skipped: false };
+    const result = {
+      command: expanded,
+      ...declaredField(declared[index], expanded),
+      exit_code: outcome.exit_code,
+      duration_ms: outcome.duration_ms,
+      skipped: false,
+    };
     results.push(result);
     say(commandLine(result));
     if (outcome.exit_code !== 0) {
@@ -371,7 +390,7 @@ function effectiveMaxWorkers() {
     fail(2, `invalid --maxWorkers "${flag}" — use an integer >= 1`);
   }
   const cpuCount = typeof availableParallelism === 'function' ? availableParallelism() : cpus().length;
-  return resolveMaxWorkers({ flag, configured, cpuCount });
+  return resolveMaxWorkers({ flag, env: process.env.SDD_MAX_WORKERS, configured, cpuCount });
 }
 
 function resolveLevelCommands(config, appId, level) {
@@ -423,6 +442,7 @@ async function main() {
     fail(2, `no cycle matches --spec/--cycle (${reason})`);
   }
   say(`max workers: ${workers.value} (${workers.source})`);
+  if (workers.note) say(`⚠ ${workers.note}`);
   if (limited.unlimited.length) say(workersAdvice(limited.unlimited));
   if (!cycle) say(`⚠ no cycle resolved (${reason}) — result will not be persisted`);
   const verifyRoot = cycle ? join(cycle.dir, 'artifacts', 'verify') : null;
@@ -430,7 +450,7 @@ async function main() {
   const state = gitState();
 
   if (options.reuse && verifyDir) {
-    const reusable = findReusable(verifyDir, appId, state, commands);
+    const reusable = findReusable(verifyDir, appId, state, declared);
     if (reusable) {
       const rel = relative(REPO, reusable.file).split('\\').join('/');
       if (json) process.stdout.write(`${JSON.stringify({ ...reusable, file: undefined, reused: rel }, null, 2)}\n`);
@@ -449,10 +469,11 @@ async function main() {
   const started = Date.now();
   const results = await runLevel({
     commands,
+    declared,
     files,
     logDir,
     label: `${unit ?? 'cycle'}-${level}`,
-    env: { ...process.env, ...workersEnv(workers.value) },
+    env: { ...process.env, ...workersEnv(workers.value, process.env) },
   });
   const result = buildResult({
     app: appId,

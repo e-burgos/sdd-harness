@@ -34,6 +34,7 @@ type LeaseLib = {
   tryAcquire(file: string, info: object, options?: { suspect?: string }): { acquired: boolean; owner?: { pid: number }; suspect?: string };
   releaseLease(file: string): boolean;
   isPidAlive(pid: number): boolean;
+  lockDirCandidates(env: Record<string, string>): string[];
   acquireWithWait(file: string, info: object, options: { waitMs: number; pollMs: number }): Promise<{ acquired: boolean }>;
 };
 
@@ -176,6 +177,13 @@ describe('verify.mjs', () => {
 
 describe('verify-lease.mjs', () => {
   const tempFile = () => join(mkdtempSync(join(tmpdir(), 'lease-')), 'verify-full.lock');
+
+  it('places the lock under SDD_HARNESS_HOME when set, after an explicit SDD_VERIFY_LOCK_DIR', () => {
+    const home = join(tmpdir(), 'harness-home');
+    expect(lease.lockDirCandidates({ SDD_HARNESS_HOME: home })[0]).toBe(join(home, 'locks'));
+    expect(lease.lockDirCandidates({ SDD_HARNESS_HOME: home, SDD_VERIFY_LOCK_DIR: '/x' }).slice(0, 2)).toEqual(['/x', join(home, 'locks')]);
+    expect(lease.lockDirCandidates({})[0]).toMatch(/\.sdd-harness[\\/]locks$/);
+  });
 
   it('acquires once, reports the live owner to a second taker and releases', () => {
     const file = tempFile();

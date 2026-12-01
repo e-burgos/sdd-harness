@@ -43,9 +43,11 @@ function undeclaredIn(command: CatalogCommand, args: string[]): string[] {
       positional += 1;
       continue;
     }
-    const kind = flags.get(token);
+    const inline = token.indexOf('=');
+    const name = inline === -1 ? token : token.slice(0, inline);
+    const kind = flags.get(name);
     if (!kind) problems.push(token);
-    else if (kind === 'flag') index += 1;
+    else if (kind === 'flag' && inline === -1) index += 1;
   }
   if (positional > positionals) problems.push(`${positional} positionals for ${positionals} declared`);
   return problems;

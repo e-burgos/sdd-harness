@@ -150,7 +150,7 @@ información. Es la opción más barata en tokens.
 
 **Si no existe**, no lo menciones ni intentes construirlo por tu cuenta (consume cupo de API
 del dev): trabajá con `grep`/`Read`/agentes de exploración con normalidad. Para habilitarlo,
-la guía completa está en `apps/cli/templates/sdd/skills/setup-graphify/skill.md` (instalación, backend
+la guía completa está en `apps/cli/templates/sdd/skills/setup-graphify/SKILL.md` (instalación, backend
 gratuito Gemini free tier u Ollama local, y protocolo de validación del modelo).
 
 **Mantenimiento — solo si lo tenés instalado.** Un grafo desactualizado **miente** (archivos

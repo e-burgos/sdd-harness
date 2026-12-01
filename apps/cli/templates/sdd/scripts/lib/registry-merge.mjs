@@ -1,6 +1,7 @@
 import { canonicalJson } from './registry-format.mjs';
 
-const IDENTITY_KEYS = ['id', 'module', 'spec', 'name', 'path'];
+const IDENTITIES = [['id'], ['module'], ['spec', 'app'], ['spec'], ['name'], ['path']];
+const IDENTITY_SEPARATOR = ':';
 const CONFLICT_OPEN = '<<<<<<< ours';
 const CONFLICT_MIDDLE = '=======';
 const CONFLICT_CLOSE = '>>>>>>> theirs';
@@ -43,29 +44,77 @@ function recordConflict(context, path, ours, theirs) {
   return `__SDD_CONFLICT_${context.conflicts.length - 1}__`;
 }
 
-function isUniqueStringKey(items, key) {
-  const values = items.map((item) => item[key]);
-  return values.every((value) => typeof value === 'string') && new Set(values).size === values.length;
+function ownValue(object, key) {
+  return Object.hasOwn(object, key) ? object[key] : undefined;
 }
 
-function identityKeyOf(versions) {
+function identityOf(item, keys) {
+  return keys.map((key) => ownValue(item, key)).join(IDENTITY_SEPARATOR);
+}
+
+function hasStringKeys(item, keys) {
+  return keys.every((key) => typeof ownValue(item, key) === 'string');
+}
+
+function isUniqueIdentity(items, keys) {
+  return items.every((item) => hasStringKeys(item, keys)) && new Set(items.map((item) => identityOf(item, keys))).size === items.length;
+}
+
+function allPlain(versions) {
   const items = versions.flat();
-  if (items.length === 0 || !items.every(isPlain)) return null;
-  return IDENTITY_KEYS.find((key) => versions.every((version) => isUniqueStringKey(version, key))) ?? null;
+  return items.length > 0 && items.every(isPlain);
 }
 
-function indexBy(items, key) {
-  return new Map(items.map((item) => [item[key], item]));
+function identityKeysOf(versions) {
+  if (!allPlain(versions)) return null;
+  return IDENTITIES.find((keys) => versions.every((version) => isUniqueIdentity(version, keys))) ?? null;
 }
 
-function mergeByIdentity(context, path, key, base, ours, theirs) {
-  const baseIndex = indexBy(base, key);
-  const oursIndex = indexBy(ours, key);
-  const theirsIndex = indexBy(theirs, key);
-  const ids = [...oursIndex.keys(), ...[...theirsIndex.keys()].filter((id) => !oursIndex.has(id))];
-  return ids
+function hasDuplicatedIds(versions) {
+  const withIds = allPlain(versions) && versions.flat().every((item) => hasStringKeys(item, ['id']));
+  return withIds && !versions.every((version) => isUniqueIdentity(version, ['id']));
+}
+
+function indexBy(items, keys) {
+  return new Map(items.map((item) => [identityOf(item, keys), item]));
+}
+
+function relativeOrder(ids, among) {
+  return ids.filter((id) => among.has(id));
+}
+
+function isReordered(baseIndex, sideIndex) {
+  const baseOrder = relativeOrder([...baseIndex.keys()], sideIndex);
+  const sideOrder = relativeOrder([...sideIndex.keys()], baseIndex);
+  return baseOrder.some((id, index) => id !== sideOrder[index]);
+}
+
+function mergedOrder(baseIndex, oursIndex, theirsIndex) {
+  const theirsLeads = isReordered(baseIndex, theirsIndex) && !isReordered(baseIndex, oursIndex);
+  const [lead, rest] = theirsLeads ? [theirsIndex, oursIndex] : [oursIndex, theirsIndex];
+  return [...lead.keys(), ...[...rest.keys()].filter((id) => !lead.has(id))];
+}
+
+function mergeByIdentity(context, path, keys, base, ours, theirs) {
+  const baseIndex = indexBy(base, keys);
+  const oursIndex = indexBy(ours, keys);
+  const theirsIndex = indexBy(theirs, keys);
+  return mergedOrder(baseIndex, oursIndex, theirsIndex)
     .map((id) => mergeValue(context, `${path}[${id}]`, baseIndex.get(id), oursIndex.get(id), theirsIndex.get(id)))
     .filter((value) => value !== undefined);
+}
+
+function withoutItems(items, removed) {
+  return items.filter((item) => !includesDeep(removed, item));
+}
+
+function isAmbiguousUnion(base, ours, theirs) {
+  const goneFromBoth = withoutItems(withoutItems(base, ours), theirs);
+  const oursAdded = withoutItems(ours, base);
+  const theirsAdded = withoutItems(theirs, base);
+  const sharedAdded = oursAdded.filter((item) => includesDeep(theirsAdded, item));
+  const oneSideAdded = withoutItems(oursAdded, sharedAdded).length + withoutItems(theirsAdded, sharedAdded).length;
+  return goneFromBoth.length > sharedAdded.length && oneSideAdded > 0;
 }
 
 function unionArrays(base, ours, theirs) {
@@ -75,18 +124,21 @@ function unionArrays(base, ours, theirs) {
 }
 
 function mergeArrays(context, path, base, ours, theirs) {
-  const key = identityKeyOf([base, ours, theirs]);
-  return key ? mergeByIdentity(context, path, key, base, ours, theirs) : unionArrays(base, ours, theirs);
+  const versions = [base, ours, theirs];
+  if (hasDuplicatedIds(versions)) return recordConflict(context, path, ours, theirs);
+  const keys = identityKeysOf(versions);
+  if (keys) return mergeByIdentity(context, path, keys, base, ours, theirs);
+  if (isAmbiguousUnion(base, ours, theirs)) return recordConflict(context, path, ours, theirs);
+  return unionArrays(base, ours, theirs);
 }
 
 function mergeObjects(context, path, base, ours, theirs) {
   const keys = [...Object.keys(ours), ...Object.keys(theirs).filter((key) => !Object.hasOwn(ours, key))];
-  const merged = {};
-  for (const key of keys) {
-    const value = mergeValue(context, joinPath(path, key), base[key], ours[key], theirs[key]);
-    if (value !== undefined) merged[key] = value;
-  }
-  return merged;
+  const entries = keys.map((key) => [
+    key,
+    mergeValue(context, joinPath(path, key), ownValue(base, key), ownValue(ours, key), ownValue(theirs, key)),
+  ]);
+  return Object.fromEntries(entries.filter(([, value]) => value !== undefined));
 }
 
 function mergeValue(context, path, base, ours, theirs) {
@@ -262,12 +314,46 @@ function mergeTable(context, tableKey, base, ours, theirs) {
   return [lead.headerLine, ...(lead.separatorLine ? [lead.separatorLine] : []), ...body];
 }
 
+function tableLines(table) {
+  return table ? [table.headerLine, table.separatorLine, ...table.rows.map((row) => row.line)] : null;
+}
+
+function isTableChanged(baseTable, sideTable) {
+  return sideTable !== undefined && !deepEqual(tableLines(baseTable), tableLines(sideTable));
+}
+
+function dropsChangedTable(skeleton, base, ours, theirs) {
+  const kept = new Set(skeleton.filter((line) => line.startsWith(TABLE_MARK)).map((line) => line.slice(TABLE_MARK.length)));
+  return [...base.tables.keys()]
+    .filter((key) => !kept.has(key))
+    .some((key) => [ours, theirs].some((side) => isTableChanged(base.tables.get(key), side.tables.get(key))));
+}
+
+function headerCounts(document) {
+  const counts = new Map();
+  for (const table of document.tables.values()) counts.set(table.header, (counts.get(table.header) ?? 0) + 1);
+  return counts;
+}
+
+function shiftsRepeatedHeaders(documents) {
+  const counts = documents.map(headerCounts);
+  const headers = new Set(counts.flatMap((count) => [...count.keys()]));
+  return [...headers].some((header) => {
+    const perVersion = counts.map((count) => count.get(header) ?? 0);
+    return new Set(perVersion).size > 1 && Math.max(...perVersion) > 1;
+  });
+}
+
+function losesTableChanges(skeleton, base, ours, theirs) {
+  return dropsChangedTable(skeleton, base, ours, theirs) || shiftsRepeatedHeaders([base, ours, theirs]);
+}
+
 export function mergeConstitution(baseText, oursText, theirsText) {
   const base = parseDocument(baseText);
   const ours = parseDocument(oursText);
   const theirs = parseDocument(theirsText);
   const skeleton = pickSkeleton(base.skeleton, ours.skeleton, theirs.skeleton);
-  if (!skeleton) return { text: oursText, conflicts: [], fallback: true };
+  if (!skeleton || losesTableChanges(skeleton, base, ours, theirs)) return { text: oursText, conflicts: [], fallback: true };
   const context = { conflicts: [] };
   const lines = skeleton.flatMap((line) => {
     if (!line.startsWith(TABLE_MARK)) return [line];

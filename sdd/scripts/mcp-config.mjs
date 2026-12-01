@@ -11,7 +11,9 @@ export const MCP_TARGETS = [
 const isPlainObject = (value) =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
-export function readMcpConfig(absPath) {
+const entryLabel = (serverName) => (serverName ? `the "${serverName}" entry` : 'the entry');
+
+export function readMcpConfig(absPath, serverName) {
   if (!existsSync(absPath)) return { state: 'missing' };
   let text;
   try {
@@ -26,7 +28,7 @@ export function readMcpConfig(absPath) {
   } catch (error) {
     const hasComments = /\/\/|\/\*/.test(text);
     const reason = hasComments
-      ? `${error.message}; comments or trailing commas are not supported by the kit's merge — remove them or add the tucu-ui entry by hand`
+      ? `${error.message}; comments or trailing commas are not supported by the kit's merge — remove them or add ${entryLabel(serverName)} by hand`
       : error.message;
     return { state: 'broken', reason };
   }

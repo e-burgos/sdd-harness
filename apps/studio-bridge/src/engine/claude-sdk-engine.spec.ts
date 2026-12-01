@@ -733,6 +733,24 @@ describe('tool lifecycle hooks', () => {
     expect(calls).toEqual([expected]);
     expect(afterTool).not.toHaveBeenCalled();
   });
+  it.each([
+    ['structuredContent.marker', { content: [{ type: 'text', text: '{"ok":true}' }], structuredContent: { ok: true, marker: 'SDD-BIND fix=F' } }, 'SDD-BIND fix=F'],
+    ['no structured marker', { content: [{ type: 'text', text: 'x' }], structuredContent: { ok: true } }, undefined],
+    ['content blocks only', [{ type: 'text', text: 'SDD-BIND fix=F' }], undefined],
+  ])('passes the structured marker of a kit MCP tool from %s', async (_name, response, expected) => {
+    const markers: Array<string | undefined> = [];
+    const fn: QueryFn = ({ options }) => {
+      async function* gen() {
+        await options!.hooks!.PostToolUse![0]!.hooks[0]!(post('PostToolUse', 'mcp__sdd__sdd_use', { tool_response: response }), undefined, { signal: new AbortController().signal });
+      }
+      return Object.assign(gen(), { interrupt: async () => undefined }) as unknown as Query;
+    };
+    await new ClaudeAgentSdkEngine(fn).startTurn(input(), {
+      emit: () => {}, onSessionId: () => {}, judgeTool: () => ({ kind: 'allow' }), ...noPending, requestApproval: async () => ({ behavior: 'allow' }),
+      afterTool: async (ctx) => void markers.push(ctx.marker),
+    }).done;
+    expect(markers).toEqual([expected]);
+  });
   it('ignores tools that cannot touch documents', async () => {
     const beforeTool = vi.fn(async () => {});
     const afterTool = vi.fn(async () => {});

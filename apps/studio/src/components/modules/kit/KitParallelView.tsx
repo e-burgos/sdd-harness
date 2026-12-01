@@ -2,7 +2,7 @@
 
 import { Badge, Button, Checkbox, Input } from '@e-burgos/tucu-ui';
 import { useMemo, useState, type ReactNode } from 'react';
-import type { KitReservation } from '@sdd-studio/protocol';
+import type { KitMergeDrivers, KitReservation, MergeDriverState } from '@sdd-studio/protocol';
 import { useT } from '@/lib/i18n/i18n';
 import { reservationParts } from '@/lib/parallel-form';
 import { useStudio } from '../../BridgeProvider';
@@ -26,18 +26,27 @@ function SectionBlock({ id, title, description, children }: { id: string; title:
   );
 }
 
+type DriverKind = 'json' | 'constitution' | 'generated';
+type DriverBadge = { id: DriverKind | 'attributes'; ok: boolean; label: 'ok' | 'missing' | 'outdated' | 'scriptMissing' };
+
+const DRIVER_KINDS: DriverKind[] = ['json', 'constitution', 'generated'];
+const STATE_LABEL: Record<MergeDriverState, DriverBadge['label']> = { ok: 'ok', outdated: 'outdated', 'script missing': 'scriptMissing', missing: 'missing' };
+
+function driverBadge(drivers: KitMergeDrivers, id: DriverKind): DriverBadge {
+  const state = drivers.states?.[id];
+  if (state) return { id, ok: state === 'ok', label: STATE_LABEL[state] };
+  return { id, ok: drivers.drivers[id], label: drivers.drivers[id] ? 'ok' : 'missing' };
+}
+
+function driverBadges(drivers: KitMergeDrivers): DriverBadge[] {
+  return [...DRIVER_KINDS.map((id) => driverBadge(drivers, id)), { id: 'attributes', ok: drivers.attributes, label: drivers.attributes ? 'ok' : 'missing' }];
+}
+
 function DriversSection({ parallel }: { parallel: KitParallel }) {
   const { t } = useT();
   const { drivers, busy, open } = parallel;
-  const complete = drivers !== null && drivers.attributes && Object.values(drivers.drivers).every(Boolean);
-  const items = drivers
-    ? [
-        { id: 'json', ok: drivers.drivers.json },
-        { id: 'constitution', ok: drivers.drivers.constitution },
-        { id: 'generated', ok: drivers.drivers.generated },
-        { id: 'attributes', ok: drivers.attributes },
-      ]
-    : [];
+  const items = drivers ? driverBadges(drivers) : [];
+  const complete = drivers !== null && items.every((item) => item.ok);
   return (
     <SectionBlock id="kit-merge-drivers" title={t('parallel.drivers.title')} description={t('parallel.drivers.desc')}>
       {drivers === null ? (
@@ -46,12 +55,13 @@ function DriversSection({ parallel }: { parallel: KitParallel }) {
         <div className="flex flex-wrap items-center gap-1.5">
           {items.map((item) => (
             <Badge key={item.id} variant="soft" size="micro" shape="pill" tone={item.ok ? 'success' : 'warning'} data-testid={`merge-driver-${item.id}`} className="px-2 py-0.5 font-mono text-micro">
-              {t(`parallel.drivers.${item.id}` as Parameters<typeof t>[0])} · {t(item.ok ? 'parallel.drivers.ok' : 'parallel.drivers.missing')}
+              {t(`parallel.drivers.${item.id}` as Parameters<typeof t>[0])} · {t(`parallel.drivers.${item.label}` as Parameters<typeof t>[0])}
             </Badge>
           ))}
         </div>
       )}
       {drivers !== null && !drivers.repository && <p className="text-small text-amberish">{t('parallel.drivers.noRepository')}</p>}
+      {drivers?.node === false && <p className="text-small text-amberish">{t('parallel.drivers.noNode')}</p>}
       {drivers !== null && !complete && drivers.repository && (
         <div>
           <Button type="button" size="small" variant="outline" disabled={!open || busy !== null} onClick={() => void parallel.installDrivers()}>

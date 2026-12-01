@@ -1,30 +1,60 @@
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { SDD_MCP_TOOL_PREFIX } from '../engine/sdd-mcp';
+import { realPathOf } from '../workspace/worktrees';
 
 export type SddToolAccess = 'read' | 'write' | 'other';
 
-export type SddCatalog = ReadonlyMap<string, { writes: boolean }>;
+export type SddCatalog = ReadonlyMap<string, { writes: boolean; binds: boolean }>;
+
+export interface WorkspaceScope {
+  roots: readonly string[];
+  name: string | null;
+}
 
 const READ_ONLY_TOOLS: ReadonlySet<string> = new Set(['projects', 'status', 'context']);
+const FALLBACK_BINDING_TOOLS: ReadonlySet<string> = new Set(['use', 'gate', 'fix_open']);
 const TOOL_NAME_PREFIX = 'sdd_';
+const KIT_TOOL_PREFIX = `${SDD_MCP_TOOL_PREFIX}${TOOL_NAME_PREFIX}`;
 
 export function parseSddCatalog(raw: string): SddCatalog {
   const commands = (JSON.parse(raw) as { commands?: unknown }).commands;
   const entries = Array.isArray(commands) ? commands : [];
   return new Map(
-    entries.flatMap((entry: { name?: unknown; writes?: unknown }) =>
-      typeof entry?.name === 'string' ? [[entry.name, { writes: entry.writes !== false }] as const] : [],
+    entries.flatMap((entry: { name?: unknown; writes?: unknown; binds?: unknown }) =>
+      typeof entry?.name === 'string' ? [[entry.name, { writes: entry.writes !== false, binds: entry.binds === true }] as const] : [],
     ),
   );
 }
 
-export function sddToolAccess(toolName: string, catalog: SddCatalog): SddToolAccess {
-  if (!toolName.startsWith(`${SDD_MCP_TOOL_PREFIX}${TOOL_NAME_PREFIX}`)) return 'other';
-  const name = toolName.slice(SDD_MCP_TOOL_PREFIX.length + TOOL_NAME_PREFIX.length);
+export const sddToolName = (toolName: string): string | null => (toolName.startsWith(KIT_TOOL_PREFIX) ? toolName.slice(KIT_TOOL_PREFIX.length) : null);
+
+export function bindsSession(toolName: string, catalog: SddCatalog): boolean {
+  const name = sddToolName(toolName);
+  if (name === null) return false;
+  return catalog.size === 0 ? FALLBACK_BINDING_TOOLS.has(name) : catalog.get(name)?.binds === true;
+}
+
+export function sddToolAccess(toolName: string, catalog: SddCatalog, projectOutside = false): SddToolAccess {
+  const name = sddToolName(toolName);
+  if (name === null) return 'other';
+  if (projectOutside) return 'write';
   if (READ_ONLY_TOOLS.has(name)) return 'read';
   const entry = catalog.get(name);
   return entry && !entry.writes ? 'read' : 'write';
+}
+
+const isWithin = (target: string, root: string): boolean => {
+  const relative = path.relative(root, target);
+  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
+};
+
+export function projectPointsOutside(project: unknown, scope: WorkspaceScope): boolean {
+  if (project === undefined || project === null || project === '') return false;
+  if (typeof project !== 'string') return true;
+  if (!path.isAbsolute(project)) return project !== scope.name;
+  const target = realPathOf(project);
+  return !scope.roots.some((root) => isWithin(target, realPathOf(root)));
 }
 
 export interface SddCatalogReader {

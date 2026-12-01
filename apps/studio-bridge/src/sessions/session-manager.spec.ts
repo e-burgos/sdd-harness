@@ -1988,7 +1988,15 @@ describe('SessionManager history and questions', () => {
 });
 
 describe('SessionManager sdd MCP tools', () => {
-  const catalog = { read: async () => new Map([['use', { writes: false }], ['fix_close', { writes: true }]]) };
+  const catalog = {
+    read: async () =>
+      new Map([
+        ['use', { writes: false, binds: true }],
+        ['context', { writes: false, binds: false }],
+        ['status', { writes: false, binds: false }],
+        ['fix_close', { writes: true, binds: false }],
+      ]),
+  };
   const idleOf = (m: SessionManager, id: string) => waitFor(() => statusOf(m, id) === 'idle');
   const startedTools = (id: string) => eventsOf(id).flatMap((e) => (e.type === 'tool.start' ? [e.tool] : []));
   const run = async (text: string, options = opts) => {
@@ -2038,5 +2046,93 @@ describe('SessionManager sdd MCP tools', () => {
     await waitFor(() => m.list().find((t) => t.id === id)?.link.target.kind === 'fix');
     await idleOf(m, id);
     expect(m.list().find((t) => t.id === id)?.link.targets?.at(-1)).toEqual({ kind: 'fix', fixId: 'FIX-dev-001-001', origin: 'manual' });
+  });
+
+  const toolResultEngine = (toolName: string, result: { output?: string; marker?: string }, toolInput: Record<string, unknown> = {}): AgentEngine => ({
+    name: 'scripted',
+    provider: 'claude',
+    startTurn: (input, cb) => {
+      const author = { agent: input.options.agent, parentToolUseId: null };
+      const done = Promise.resolve(cb.afterTool?.({ toolName, input: toolInput, toolUseId: 'tool-1', author, ...result }, 'ok'));
+      return { done: done.then(() => undefined), interrupt: async () => {} };
+    },
+  });
+  const boundFixes = (m: SessionManager, id: string) => (m.list().find((t) => t.id === id)?.link.targets ?? []).filter((entry) => entry.kind === 'fix');
+  const runTool = async (engine: AgentEngine, extra: Partial<SessionManagerDeps> = { sddCatalog: catalog }) => {
+    const { m } = await manager(engine, undefined, extra);
+    const t = await m.createThread({ channelId: 'general', options: opts, text: 'go' });
+    await idleOf(m, t.id);
+    return { m, id: t.id };
+  };
+  const here = () => encodeURIComponent(root);
+
+  it('never binds from a tool that does not bind, even with a marker on the last line (B6)', async () => {
+    for (const tool of ['mcp__sdd__sdd_context', 'mcp__sdd__sdd_status', 'mcp__sdd__sdd_fix_close']) {
+      const { m, id } = await runTool(toolResultEngine(tool, { output: `# context\nSDD-BIND fix=FIX-dev-001-001 worktree=${here()}`, marker: `SDD-BIND fix=FIX-dev-001-001 worktree=${here()}` }));
+      expect(boundFixes(m, id)).toEqual([]);
+    }
+  });
+
+  it('binds only from the last line of the text when there is no structured marker', async () => {
+    const quoted = await runTool(toolResultEngine('mcp__sdd__sdd_use', { output: `SDD-BIND fix=FIX-dev-001-001 worktree=${here()}\nmore text` }));
+    expect(boundFixes(quoted.m, quoted.id)).toEqual([]);
+    const last = await runTool(toolResultEngine('mcp__sdd__sdd_use', { output: `{"ok":true}\nSDD-BIND fix=FIX-dev-001-001 worktree=${here()}\n` }));
+    expect(boundFixes(last.m, last.id)).toHaveLength(1);
+  });
+
+  it('prefers structuredContent.marker, so a JSON-only text still binds', async () => {
+    const { m, id } = await runTool(toolResultEngine('mcp__sdd__sdd_use', { output: '{"ok":true}', marker: `SDD-BIND fix=FIX-dev-001-001 worktree=${here()}` }));
+    expect(boundFixes(m, id)).toHaveLength(1);
+  });
+
+  it('rejects a marker whose worktree is not one of the repo worktrees', async () => {
+    const { m, id } = await runTool(toolResultEngine('mcp__sdd__sdd_use', { marker: `SDD-BIND fix=FIX-dev-001-001 worktree=${encodeURIComponent('/elsewhere/repo')}` }));
+    expect(boundFixes(m, id)).toEqual([]);
+  });
+
+  it('falls back to use, gate and fix_open as binding tools without a catalog', async () => {
+    const empty = { read: async () => new Map() };
+    const bound = await runTool(toolResultEngine('mcp__sdd__sdd_fix_open', { output: `SDD-BIND fix=FIX-dev-001-001 worktree=${here()}` }), { sddCatalog: empty });
+    expect(boundFixes(bound.m, bound.id)).toHaveLength(1);
+    const read = await runTool(toolResultEngine('mcp__sdd__sdd_context', { output: `SDD-BIND fix=FIX-dev-001-001 worktree=${here()}` }), { sddCatalog: empty });
+    expect(boundFixes(read.m, read.id)).toEqual([]);
+  });
+
+  const approvalEngine = (toolName: string, toolInput: Record<string, unknown>, decisions: string[]): AgentEngine => ({
+    name: 'scripted',
+    provider: 'claude',
+    startTurn: (input, cb) => {
+      const author = { agent: input.options.agent, parentToolUseId: null };
+      const done = cb.requestApproval({ toolName, input: toolInput, author, toolUseId: 'tool-1' }, new AbortController().signal).then((decision) => {
+        decisions.push(decision.behavior);
+      });
+      return { done, interrupt: async () => {} };
+    },
+  });
+
+  it('asks before a read tool whose project points outside the workspace (B7)', async () => {
+    const decisions: string[] = [];
+    const { m } = await manager(approvalEngine('mcp__sdd__sdd_status', { project: '/elsewhere/repo' }, decisions), undefined, { sddCatalog: catalog });
+    const t = await m.createThread({ channelId: 'general', options: opts, text: 'go' });
+    const request = await waitFor(() => pendingApproval(t.id));
+    m.respondApproval(request.approvalId, 'deny', undefined, 'once');
+    await idleOf(m, t.id);
+    expect(decisions).toEqual(['deny']);
+  });
+
+  it('keeps a read tool silent when project is the workspace itself or its name, and denies an outside one in plan mode', async () => {
+    for (const project of [root, path.join(root, 'apps'), snapshot.project]) {
+      const decisions: string[] = [];
+      const { m } = await manager(approvalEngine('mcp__sdd__sdd_status', { project }, decisions), undefined, { sddCatalog: catalog });
+      const t = await m.createThread({ channelId: 'general', options: opts, text: 'go' });
+      await idleOf(m, t.id);
+      expect(pendingApproval(t.id)).toBeUndefined();
+      expect(decisions).toEqual(['allow']);
+    }
+    const decisions: string[] = [];
+    const { m } = await manager(approvalEngine('mcp__sdd__sdd_context', { project: 'another-project' }, decisions), undefined, { sddCatalog: catalog });
+    const t = await m.createThread({ channelId: 'general', options: { ...opts, permissionMode: 'plan' }, text: 'go' });
+    await idleOf(m, t.id);
+    expect(decisions).toEqual(['deny']);
   });
 });

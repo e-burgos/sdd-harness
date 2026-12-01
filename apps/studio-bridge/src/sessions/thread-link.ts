@@ -127,14 +127,24 @@ export function detectRefs(snapshot: WorkspaceSnapshot, rawPath: string): Thread
 }
 
 const BIND_LINE = /^SDD-BIND\s+(.+)$/gm;
+const SINGLE_BIND_LINE = /^SDD-BIND\s+(.+)$/;
 const CYCLE_ID = /^cycle-\d{2}$/;
 
-function bindRefOfFields(fields: string): ThreadLinkRef | null {
+export interface BindTarget {
+  ref: ThreadLinkRef;
+  worktree: string | null;
+}
+
+function fieldsOf(fields: string): Map<string, string> {
   const values = new Map<string, string>();
   for (const pair of fields.trim().split(/\s+/)) {
     const [key, value, ...rest] = pair.split('=');
     if (key && value && rest.length === 0) values.set(key, value);
   }
+  return values;
+}
+
+function bindRefOfValues(values: Map<string, string>): ThreadLinkRef | null {
   const fix = values.get('fix');
   if (fix) return { kind: 'fix', fixId: fix };
   const spec = values.get('spec');
@@ -143,10 +153,32 @@ function bindRefOfFields(fields: string): ThreadLinkRef | null {
   return spec ? { kind: 'spec', specId: spec } : null;
 }
 
+function decodedWorktree(raw: string | undefined): string | null {
+  if (!raw) return null;
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+}
+
 export function parseBindMarker(text: string): ThreadLinkRef | null {
   let last: ThreadLinkRef | null = null;
-  for (const match of text.matchAll(BIND_LINE)) last = bindRefOfFields(match[1] ?? '') ?? last;
+  for (const match of text.matchAll(BIND_LINE)) last = bindRefOfValues(fieldsOf(match[1] ?? '')) ?? last;
   return last;
+}
+
+export function parseBindLine(line: string): BindTarget | null {
+  const fields = SINGLE_BIND_LINE.exec(line.trim())?.[1];
+  if (!fields) return null;
+  const values = fieldsOf(fields);
+  const ref = bindRefOfValues(values);
+  return ref ? { ref, worktree: decodedWorktree(values.get('worktree')) } : null;
+}
+
+export function lastLineBindTarget(text: string): BindTarget | null {
+  const lines = text.trimEnd().split(/\r?\n/);
+  return parseBindLine(lines.at(-1) ?? '');
 }
 
 export function bindRef(entries: StoredLinkEntry[], ref: ThreadLinkRef, snapshot: WorkspaceSnapshot): StoredLinkEntry[] {

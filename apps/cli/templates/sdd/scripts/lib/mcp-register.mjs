@@ -5,9 +5,20 @@ import { MCP_TARGETS, containerState, planRemove, planUpsert, readMcpConfig, wri
 export const SDD_MCP_SERVER_NAME = 'sdd';
 export const SDD_MCP_SCRIPT = 'sdd/scripts/sdd-mcp.mjs';
 
+const SDD_MCP_LABELS = {
+  '.mcp.json': { label: 'Claude Code' },
+  '.vscode/mcp.json': { label: 'Copilot' },
+  '.gemini/settings.json': { label: 'Gemini CLI', harnesses: ['gemini'] },
+};
+
+export const SDD_MCP_TARGETS = [
+  ...MCP_TARGETS.map((target) => ({ ...target, ...SDD_MCP_LABELS[target.file] })),
+  { file: '.agents/mcp_config.json', container: 'mcpServers', harnesses: ['antigravity'], label: 'Antigravity' },
+];
+
 export function kitSddEntry(target) {
   const entry = { command: 'node', args: [SDD_MCP_SCRIPT] };
-  const wantsType = MCP_TARGETS.find((item) => item.file === target)?.stdioType === true;
+  const wantsType = SDD_MCP_TARGETS.find((item) => item.file === target)?.stdioType === true;
   return wantsType ? { type: 'stdio', ...entry } : entry;
 }
 
@@ -33,7 +44,7 @@ export function sddMcpEnabled(tools) {
 const pathOf = (root, target) => join(root, ...target.file.split('/'));
 
 function stateOf(root, target) {
-  const config = readMcpConfig(pathOf(root, target));
+  const config = readMcpConfig(pathOf(root, target), SDD_MCP_SERVER_NAME);
   if (config.state === 'missing') return 'no-file';
   if (config.state === 'broken') return 'broken';
   const container = containerState(config.doc, target.container);
@@ -43,12 +54,12 @@ function stateOf(root, target) {
 }
 
 export function registrationStates(root) {
-  return Object.fromEntries(MCP_TARGETS.map((target) => [target.file, stateOf(root, target)]));
+  return Object.fromEntries(SDD_MCP_TARGETS.map((target) => [target.file, stateOf(root, target)]));
 }
 
 function applyToTarget(root, target, enabled) {
   const file = pathOf(root, target);
-  const config = readMcpConfig(file);
+  const config = readMcpConfig(file, SDD_MCP_SERVER_NAME);
   if (config.state === 'broken') return { outcome: 'broken', reason: config.reason };
   const doc = config.state === 'ok' ? config.doc : {};
   if (!enabled && config.state === 'missing') return { outcome: 'absent' };
@@ -60,5 +71,5 @@ function applyToTarget(root, target, enabled) {
 }
 
 export function applyRegistration(root, enabled) {
-  return Object.fromEntries(MCP_TARGETS.map((target) => [target.file, applyToTarget(root, target, enabled)]));
+  return Object.fromEntries(SDD_MCP_TARGETS.map((target) => [target.file, applyToTarget(root, target, enabled)]));
 }

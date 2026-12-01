@@ -130,6 +130,7 @@ sdd/
 │   ├── sdd-pack.mjs                   ← Builds the context pack of an agent role (pnpm sdd:pack)
 │   ├── sdd-verify.mjs                 ← Verifies a subproject, quick or full, with a machine-wide lease (pnpm sdd:verify)
 │   ├── sdd-release.mjs                ← Releases file leases and notifies (pnpm sdd:release)
+│   ├── sdd-format.mjs                 ← Canonical format of the JSON registries (pnpm sdd:format [--check])
 │   ├── sdd-fix.mjs                    ← Opens and closes a fix with its document and usage (pnpm sdd:fix)
 │   ├── sdd-reserve.mjs                ← Reserves EP-/COMP- ids and a migration prefix per spec (pnpm sdd:reserve)
 │   ├── sdd-merge.mjs                  ← Git merge drivers for the registries (pnpm sdd:merge-drivers)
@@ -145,7 +146,7 @@ sdd/
 │   ├── sdd-tucu.mjs                   ← tucu-ui switch (pnpm sdd:tucu)
 │   ├── tucu-ui-common.mjs             ← tucu-ui helpers (pinned version, skill links)
 │   ├── mcp-config.mjs                 ← MCP entry merge across the three harness files
-│   └── rule-zero-hook.mjs             ← SessionStart hook (Claude Code): re-injects rule zero (model/effort/context)
+│   └── rule-zero-hook.mjs             ← SessionStart hook: re-injects rule zero (Claude Code); in Gemini CLI only the sdd MCP status line
 │
 ├── templates/                         ← Scaffolding blueprints (NOT Nx projects)
 │   ├── nx-workspace/                  ← Root config: nx.json, package.json, npmrc, pnpm-workspace
@@ -194,6 +195,7 @@ sdd/
     ├── sdd-reviewer/
     ├── init-nx-workspace/             ← Workspace bootstrap (checked at session start)
     ├── scaffold-nx/                   ← New apps/libs in an already-assembled workspace
+    ├── sdd-kit/                       ← Playbooks to operate the kit by situation and by role (`sdd` MCP or `pnpm sdd:*`)
     ├── setup-graphify/                ← Opt-in installer for the knowledge graph
     ├── generate-springboot-api/
     ├── generate-api-contract/
@@ -289,8 +291,10 @@ GEMINI.md  (root)        → symlink to sdd/dual-harness/GEMINI.md
 | Copilot coding agent (cloud)      | `AGENTS.md` (+ `CLAUDE.md` fallback), `.github/agents/*.agent.md`, `.github/skills/*/SKILL.md` — clones on Linux, symlinks resolve       | ✅             |
 | VS Code Copilot Chat              | `.github/prompts/*.prompt.md`, custom agents, Agent Skills                                                                               | ✅             |
 | Copilot code review (server-side) | `.github/copilot-instructions.md` (real file)                                                                                            | ✅             |
-| Antigravity IDE                   | `GEMINI.md`, `.agents/rules/*.md`, `.agents/skills/*/SKILL.md`, `.agent/workflows/*.md` (as `/<prompt>` workflows)                       | ✅             |
-| Gemini CLI                        | `GEMINI.md` (+ `AGENTS.md`, via the merged `.gemini/settings.json`), `.agents/skills/*/SKILL.md`, `.gemini/commands/*.toml` (as `/<prompt>` commands) | ✅ |
+| Antigravity IDE                   | `GEMINI.md`, `.agents/rules/*.md`, `.agents/skills/*/SKILL.md`, `.agent/workflows/*.md` (as `/<prompt>` workflows); user-level `sdd` MCP in `~/.gemini/config/mcp_config.json` (with `pnpm sdd:mcp --install`: this is the route the IDE loads; the project `.agents/mcp_config.json` is written too, but Antigravity IDE 2.9 does not read it) | ✅ |
+| Gemini CLI                        | `GEMINI.md` (+ `AGENTS.md`, via the merged `.gemini/settings.json`), `.agents/skills/*/SKILL.md`, `.gemini/commands/*.toml` (as `/<prompt>` commands); in `.gemini/settings.json`: the `sdd` MCP, the rtk `BeforeTool` hook and a `SessionStart` hook with the `sdd` MCP status | ✅ |
+
+> Gemini CLI and Antigravity get no native subagents: the kit does not generate `.gemini/agents/`.
 | Windows without Developer Mode    | git checkout leaves the symlinks as text files → run `pnpm setup:agents` (creates junctions)                                             | ⚠️ mandatory   |
 
 > ⛔ Each skill's file is named **`SKILL.md` in UPPERCASE** — the Agent Skills standard that
@@ -411,14 +415,16 @@ session just like the shell.
 
 **Machine-wide MCP.** `pnpm sdd:mcp --install` (or `harness mcp install` from any folder) copies the server
 to `~/.sdd-harness/mcp/server/` and registers it at user level as `sdd` in the agents present on the
-machine: Claude Code (`claude mcp add --scope user`), Gemini CLI and Antigravity
-(`~/.gemini/settings.json`), VS Code (user `mcp.json`) and Codex CLI (`~/.codex/config.toml`), so the kit
+machine: Claude Code (`claude mcp add --scope user`), Gemini CLI
+(`~/.gemini/settings.json`), Antigravity (`~/.gemini/config/mcp_config.json`), VS Code (user `mcp.json`) and Codex CLI (`~/.codex/config.toml`), so the kit
 also answers outside a repo and across projects (`~/.sdd-harness/projects.json`). `harness init` and
 `harness update sdd` ask once per machine (only with a TTY and without `-y`; the answer is kept in
 `~/.sdd-harness/config.json`). With the decision `accepted`, `setup-agents` repairs on its own: it upgrades
 the server when the kit's is newer (never downgrades), re-registers where missing and records the project.
 `pnpm sdd:mcp --status` (or `harness mcp status`) shows the decision, version, registration per agent and
-whether the server answers; `--uninstall` (or `harness mcp uninstall`) undoes everything machine-level.
+whether the server answers; `--uninstall` (or `harness mcp uninstall`) undoes everything machine-level. `SDD_HARNESS_HOME` redirects the
+install folder (default `~/.sdd-harness`) and `SDD_USER_HOME` redirects the `~` where the agents are registered:
+tests and CI use them so the real machine is not touched.
 None of this blocks: a failure leaves a one-line warning and the `pnpm sdd:*` scripts keep working. The
 rule-zero hook prints the state in one line when the session starts.
 
@@ -816,6 +822,7 @@ Skills are specialized micro-agents invoked with `/skill [name]`.
 
 | Skill                   | Purpose                                                                        |
 | ----------------------- | ------------------------------------------------------------------------------ |
+| `sdd-kit`               | How to operate the kit: playbooks by situation and by role, each step with the `sdd_*` MCP tool and its `pnpm sdd:*` |
 | `sdd-orchestrator`      | Validate specs, run gates, create briefs                                       |
 | `sdd-functional`        | Generate user stories from the spec                                            |
 | `sdd-planner`           | Decompose stories into estimated `TASK-[NNN]` tasks                            |

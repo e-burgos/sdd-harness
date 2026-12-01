@@ -61,4 +61,21 @@ describe('ensurePrettierIgnore', () => {
     expect(await ensurePrettierIgnore(root)).toBe(false);
     expect(readFileSync(ignorePath(), 'utf-8')).toBe(`${PRETTIER_IGNORE_LINE}\n`);
   });
+  it('keeps CRLF line endings', async () => {
+    writeFileSync(ignorePath(), 'dist\r\ncoverage\r\n');
+    expect(await ensurePrettierIgnore(root)).toBe(true);
+    expect(readFileSync(ignorePath(), 'utf-8')).toBe(`dist\r\ncoverage\r\n\r\n${PRETTIER_IGNORE_COMMENT}\r\n${PRETTIER_IGNORE_LINE}\r\n`);
+  });
+
+  it('inserts the block before a negation of sdd/ so the negation still wins', async () => {
+    writeFileSync(ignorePath(), 'dist\n!sdd/specs/**/*.json\ncoverage\n');
+    expect(await ensurePrettierIgnore(root)).toBe(true);
+    expect(readFileSync(ignorePath(), 'utf-8')).toBe(`dist\n${block}\n!sdd/specs/**/*.json\ncoverage\n`);
+  });
+
+  it('leaves negations of other folders where they are and appends', async () => {
+    writeFileSync(ignorePath(), 'build\n!build/keep.json\n');
+    expect(await ensurePrettierIgnore(root)).toBe(true);
+    expect(readFileSync(ignorePath(), 'utf-8')).toBe(`build\n!build/keep.json\n\n${block}`);
+  });
 });

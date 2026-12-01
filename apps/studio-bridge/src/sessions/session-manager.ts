@@ -23,9 +23,11 @@ import type {
   ThreadOptions,
   WorkspaceSnapshot,
 } from '@sdd-studio/protocol';
-import { isSddMcpActive, SDD_MCP_TOOL_PREFIX } from '../engine/sdd-mcp';
+import { isSddMcpAnnounced, SDD_MCP_TOOL_PREFIX } from '../engine/sdd-mcp';
 import { createLessonsLoader, createStablePrefixLoader } from '../engine/stable-prefix';
-import { createSddCatalogReader, sddToolAccess, type SddCatalogReader } from './sdd-tool-access';
+import { bindsSession, createSddCatalogReader, projectPointsOutside, sddToolAccess, type SddCatalogReader } from './sdd-tool-access';
+import { cachedClaudeTools } from '../workspace/claude-tools';
+import { createWorktreeLister, realPathOf, type WorktreeLister } from '../workspace/worktrees';
 import { buildTurnPrompt, type AcceptedMessage } from '../engine/prompt-content';
 import { diffFor, summarizeTool } from '../engine/tool-summary';
 import {
@@ -53,8 +55,11 @@ import {
   detectRefs,
   legacyTargetOf,
   linkTargetExists,
+  lastLineBindTarget,
+  parseBindLine,
   parseBindMarker,
   removeRef,
+  type BindTarget,
   resolveThreadUnit,
   type StoredLinkEntry,
 } from './thread-link';
@@ -84,6 +89,7 @@ export interface SessionManagerDeps {
   store: ThreadStore;
   stablePrefix?: () => string;
   sddCatalog?: SddCatalogReader;
+  worktrees?: WorktreeLister;
   packContext?: PackContext;
   snapshot: () => WorkspaceSnapshot;
   broadcast: (message: ServerEvent) => void;
@@ -200,6 +206,7 @@ export class SessionManager {
   private readonly now: () => string;
   private readonly stablePrefix: () => string;
   private readonly sddCatalog: SddCatalogReader;
+  private readonly worktrees: WorktreeLister;
   private readonly packContext: PackContext;
   private lastPresence = '';
   private queueCounter = 0;
@@ -207,8 +214,10 @@ export class SessionManager {
   constructor(private readonly deps: SessionManagerDeps) {
     this.newId = deps.newId ?? randomUUID;
     this.now = deps.now ?? (() => new Date().toISOString());
-    this.stablePrefix = deps.stablePrefix ?? createStablePrefixLoader(deps.root, undefined, () => isSddMcpActive(deps.root, deps.snapshot().tools));
+    this.stablePrefix =
+      deps.stablePrefix ?? createStablePrefixLoader(deps.root, undefined, () => isSddMcpAnnounced(deps.root, deps.snapshot().tools, cachedClaudeTools(deps.root).disabledMcpServers));
     this.sddCatalog = deps.sddCatalog ?? createSddCatalogReader(deps.root);
+    this.worktrees = deps.worktrees ?? createWorktreeLister(deps.root);
     this.packContext = deps.packContext ?? createPackContext({ root: deps.root, readLessons: createLessonsLoader(deps.root) });
     this.documents = deps.tracker ?? new DocumentChangeTracker(deps.root);
     this.tracker = new PresenceTracker(() => deps.snapshot().agents.map((a) => a.id));
@@ -670,7 +679,7 @@ export class SessionManager {
       return;
     }
     if (ctx.toolName.startsWith(SDD_MCP_TOOL_PREFIX)) {
-      if (outcome === 'ok' && ctx.output) this.bindFromOutput(thread, ctx.output);
+      if (outcome === 'ok') await this.bindFromSddTool(thread, ctx).catch(reportError);
       return;
     }
     const live = this.liveOf(thread.id);
@@ -684,9 +693,28 @@ export class SessionManager {
 
   private bindFromOutput(thread: StoredThread, output: string): void {
     const ref = parseBindMarker(output);
-    if (!ref) return;
+    if (ref) this.applyBindRef(thread, ref);
+  }
+
+  private applyBindRef(thread: StoredThread, ref: ThreadLinkRef): void {
     const entries = bindRef(thread.link.targets, ref, this.deps.snapshot());
     if (entries !== thread.link.targets) this.replaceLinkEntries(thread, entries, 'manual');
+  }
+
+  private async bindFromSddTool(thread: StoredThread, ctx: ToolRunContext): Promise<void> {
+    if (!bindsSession(ctx.toolName, await this.sddCatalog.read())) return;
+    const target = (ctx.marker ? parseBindLine(ctx.marker) : null) ?? lastLineBindTarget(ctx.output ?? '');
+    if (target && (await this.isOwnWorktree(target))) this.applyBindRef(thread, target.ref);
+  }
+
+  private async isOwnWorktree(target: BindTarget): Promise<boolean> {
+    if (target.worktree === null) return true;
+    return (await this.worktrees()).includes(realPathOf(target.worktree));
+  }
+
+  private async sddProjectOutside(input: Record<string, unknown>): Promise<boolean> {
+    if (input.project === undefined) return false;
+    return projectPointsOutside(input.project, { roots: await this.worktrees(), name: this.deps.snapshot().project || null });
   }
 
   private async closeOpenWindows(thread: StoredThread): Promise<void> {
@@ -922,7 +950,7 @@ export class SessionManager {
     const hookReason = request.toolUseId ? live.hookDenied.get(request.toolUseId) : undefined;
     if (hookReason !== undefined) return { behavior: 'deny', message: hookReason };
 
-    const sddAccess = sddToolAccess(request.toolName, await this.sddCatalog.read());
+    const sddAccess = sddToolAccess(request.toolName, await this.sddCatalog.read(), await this.sddProjectOutside(request.input));
     if (sddAccess === 'read') return { behavior: 'allow' };
     if (sddAccess === 'write' && !live.writes) return { behavior: 'deny', message: 'plan mode: this kit tool writes' };
 

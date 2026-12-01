@@ -11,10 +11,10 @@ export type FixType = z.infer<typeof FixType>;
 export const FixSeverity = z.enum(['critical', 'high', 'medium', 'low']);
 export type FixSeverity = z.infer<typeof FixSeverity>;
 
-export const FixId = z.string().regex(/^FIX-[a-z0-9-]+-\d{3}$/).max(120);
+export const FixId = z.string().regex(/^FIX-[a-z0-9-]+-\d{3,4}$/).max(120);
 export type FixId = z.infer<typeof FixId>;
 
-export const SpecRef = z.string().min(1).max(160).regex(/^[a-z0-9-]+$/);
+export const SpecRef = z.string().min(1).max(160).regex(/^[a-z0-9][a-z0-9-]*$/);
 
 export const FixFilePath = z
   .string()
@@ -28,7 +28,13 @@ export const FixAuthor = z.string().regex(/^[a-z0-9][a-z0-9-]{0,38}$/i);
 
 export const KitFixOpenRequest = z.object({
   spec: SpecRef.nullable(),
-  title: z.string().trim().min(1).max(120).refine((value) => !value.startsWith('-'), { message: 'title must not start with -' }),
+  title: z
+    .string()
+    .trim()
+    .min(1)
+    .max(120)
+    .refine((value) => !value.startsWith('-'), { message: 'title must not start with -' })
+    .refine((value) => !/[\r\n\u2028\u2029]/.test(value), { message: 'title must be a single line' }),
   type: FixType,
   severity: FixSeverity,
   description: z.string().max(2000).optional(),
@@ -101,10 +107,17 @@ export type KitReserveRequest = z.infer<typeof KitReserveRequest>;
 export const KitReleaseRequest = z.object({ spec: SpecRef, app: z.string().regex(/^\S{1,120}$/).optional() });
 export type KitReleaseRequest = z.infer<typeof KitReleaseRequest>;
 
+export const MergeDriverState = z.enum(['ok', 'outdated', 'script missing', 'missing']);
+export type MergeDriverState = z.infer<typeof MergeDriverState>;
+
+const OptionalDriverState = MergeDriverState.optional().catch(undefined);
+
 export const KitMergeDrivers = z.object({
   drivers: z.object({ json: z.boolean(), constitution: z.boolean(), generated: z.boolean() }),
+  states: z.object({ json: OptionalDriverState, constitution: OptionalDriverState, generated: OptionalDriverState }).optional().catch(undefined),
   attributes: z.boolean(),
   repository: z.boolean().catch(true),
+  node: z.boolean().optional().catch(undefined),
 });
 export type KitMergeDrivers = z.infer<typeof KitMergeDrivers>;
 

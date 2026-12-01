@@ -60,7 +60,7 @@ function propertySchema(arg) {
 
 function pathNote(arg) {
   const isPath = arg.format === 'path' || arg.items?.format === 'path';
-  return isPath ? ' (repo-relative path, no ".." and not absolute)' : '';
+  return isPath ? ' (repo-relative)' : '';
 }
 
 export function describeCommand(command) {
@@ -72,10 +72,7 @@ export function describeCommand(command) {
 export function inputSchemaOf(command) {
   const properties = Object.fromEntries(command.args.map((arg) => [arg.name, propertySchema(arg)]));
   if (command.project !== false) {
-    properties[PROJECT_ARG] = {
-      type: 'string',
-      description: 'Project to operate on: absolute path or sdd/global.json project name. Optional when the session has a single project.',
-    };
+    properties[PROJECT_ARG] = { type: 'string', description: 'Project path or name' };
   }
   const required = command.args.filter((arg) => arg.required).map((arg) => arg.name);
   return { type: 'object', properties, ...(required.length ? { required } : {}), additionalProperties: false };
@@ -86,7 +83,7 @@ export function toolOf(command) {
     name: toolNameOf(command),
     description: describeCommand(command),
     inputSchema: inputSchemaOf(command),
-    annotations: { readOnlyHint: !command.writes, destructiveHint: false, openWorldHint: false },
+    annotations: { readOnlyHint: !command.writes, destructiveHint: command.destructive === true, openWorldHint: false },
   };
 }
 
@@ -101,8 +98,8 @@ const typeOk = {
 const hasParentSegment = (value) => value.split(/[\\/]/).includes('..');
 const isAbsolutePath = (value) => value.startsWith('/') || value.startsWith('\\') || /^[A-Za-z]:/.test(value);
 
-function checkString(path, source, value) {
-  if (value.startsWith('-') && value !== '-') return [`${path}: must not start with "-"`];
+function checkString(path, source, value, dashSafe) {
+  if (!dashSafe && value.startsWith('-') && value !== '-') return [`${path}: must not start with "-"`];
   const problems = [];
   if (value.includes('\0')) problems.push(`${path}: must not contain a NUL byte`);
   if (source.maxLength !== undefined && value.length > source.maxLength) problems.push(`${path}: longer than ${source.maxLength} characters`);
@@ -119,13 +116,16 @@ function checkNumber(path, source, value) {
   return problems;
 }
 
-export function checkValue(path, source, value) {
+export function checkValue(path, source, value, dashSafe = false) {
   if (!typeOk[source.type](value)) return [`${path}: must be ${source.type === 'integer' ? 'an integer' : `a ${source.type}`}`];
-  if (source.type === 'string') return checkString(path, source, value);
+  if (source.type === 'string') return checkString(path, source, value, dashSafe);
   if (source.type === 'integer' || source.type === 'number') return checkNumber(path, source, value);
-  if (source.type === 'array') return value.flatMap((item, index) => checkValue(`${path}[${index}]`, source.items ?? { type: 'string' }, item));
+  if (source.type === 'array') return value.flatMap((item, index) => checkValue(`${path}[${index}]`, source.items ?? { type: 'string' }, item, dashSafe));
   return [];
 }
+
+export const usesInlineFlags = (command) => command.inline_flags === true;
+const isDashSafe = (command, arg) => usesInlineFlags(command) && arg.kind === 'flag';
 
 function positionalGaps(command, args) {
   const positionals = command.args.filter((arg) => arg.kind === 'positional');
@@ -152,20 +152,23 @@ export function validateArguments(command, args) {
       if (arg.required) problems.push(`${arg.name}: required`);
       continue;
     }
-    problems.push(...checkValue(arg.name, arg, value));
+    problems.push(...checkValue(arg.name, arg, value, isDashSafe(command, arg)));
   }
   if (args[PROJECT_ARG] !== undefined) problems.push(...checkValue(PROJECT_ARG, { type: 'string', maxLength: 500 }, args[PROJECT_ARG]));
   return [...problems, ...positionalGaps(command, args)];
 }
 
-function flagTokens(arg, value) {
+const spacedFlag = (flag, value) => [flag, value];
+const inlineFlag = (flag, value) => [`${flag}=${value}`];
+
+function flagTokens(arg, value, emit) {
   const flag = `--${flagNameOf(arg)}`;
   if (arg.kind === 'switch') return value === true ? [flag] : [];
   if (arg.type === 'array') {
     if (value.length === 0) return [];
-    return arg.join === undefined ? value.flatMap((item) => [flag, String(item)]) : [flag, value.join(arg.join)];
+    return arg.join === undefined ? value.flatMap((item) => emit(flag, String(item))) : emit(flag, value.join(arg.join));
   }
-  return [flag, String(value)];
+  return emit(flag, String(value));
 }
 
 function positionalTokens(arg, value) {
@@ -176,11 +179,12 @@ export function buildArgv(command, args) {
   const given = (arg) => args[arg.name] !== undefined && args[arg.name] !== null;
   const positionals = command.args.filter((arg) => arg.kind === 'positional' && given(arg));
   const flags = command.args.filter((arg) => arg.kind !== 'positional' && given(arg));
+  const emit = usesInlineFlags(command) ? inlineFlag : spacedFlag;
   return [
     ...(command.prefix ?? []),
     ...positionals.flatMap((arg) => positionalTokens(arg, args[arg.name])),
     ...(command.suffix ?? []),
-    ...flags.flatMap((arg) => flagTokens(arg, args[arg.name])),
+    ...flags.flatMap((arg) => flagTokens(arg, args[arg.name], emit)),
     ...(command.output === 'json' ? ['--json'] : []),
   ];
 }

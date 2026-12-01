@@ -296,3 +296,129 @@ describe('mergeConstitution', () => {
     expect(result.text).toContain('| x | y |');
   });
 });
+
+describe('mergeJson · arrays sin identidad (FIX-e-burgos-023)', () => {
+  const entry = (change: string) => ({ date: '2026-01-01', change });
+  const withLog = (...changelog: Json[]) => apiOf(endpoint('EP-001', { changelog }));
+  const changelogPath = 'apps/api.endpoints[EP-001].changelog';
+
+  it('la misma entrada editada distinto en los dos lados es conflicto, no duplicado', () => {
+    const { conflicts } = lib.mergeJson(withLog(entry('a')), withLog(entry('a ours')), withLog(entry('a theirs')));
+    expect(conflicts.map((c) => c.path)).toEqual([changelogPath]);
+  });
+
+  it('borrar de un lado y editar del otro es conflicto, no revive la entrada', () => {
+    const base = withLog(entry('a'), entry('b'));
+    const { conflicts } = lib.mergeJson(base, withLog(entry('b')), withLog(entry('a fixed'), entry('b')));
+    expect(conflicts.map((c) => c.path)).toEqual([changelogPath]);
+  });
+
+  it('borrar de un lado y agregar otra cosa del otro sigue limpio', () => {
+    const base = withLog(entry('a'), entry('b'));
+    const { doc, conflicts } = lib.mergeJson(base, withLog(entry('b')), withLog(entry('a'), entry('b'), entry('c')));
+    expect(conflicts).toEqual([]);
+    expect(doc['apps/api'].endpoints[0].changelog).toEqual([entry('b'), entry('c')]);
+  });
+
+  it('la misma edición en los dos lados no es conflicto', () => {
+    const base = withLog(entry('a'), entry('b'));
+    const { doc, conflicts } = lib.mergeJson(base, withLog(entry('a2'), entry('b')), withLog(entry('a2'), entry('b'), entry('c')));
+    expect(conflicts).toEqual([]);
+    expect(doc['apps/api'].endpoints[0].changelog).toEqual([entry('a2'), entry('b'), entry('c')]);
+  });
+
+  it('el mismo string renombrado distinto en los dos lados es conflicto', () => {
+    const { conflicts } = lib.mergeJson({ tags: ['a'] }, { tags: ['x'] }, { tags: ['y'] });
+    expect(conflicts.map((c) => c.path)).toEqual(['tags']);
+  });
+
+  it('un id duplicado no degrada el array a unión: es conflicto', () => {
+    const twin = (method: string, extra: Json = {}) => ({ ...endpoint('EP-001', extra), method });
+    const base = apiOf(twin('GET'), twin('POST'), endpoint('EP-002', { status: 'planned' }));
+    const ours = apiOf(twin('GET'), twin('POST'), endpoint('EP-002', { status: 'implemented' }));
+    const theirs = apiOf(twin('GET'), twin('POST'), endpoint('EP-002', { status: 'planned', description: 'd' }));
+    const { conflicts } = lib.mergeJson(base, ours, theirs);
+    expect(conflicts.map((c) => c.path)).toEqual(['apps/api.endpoints']);
+  });
+});
+
+describe('mergeJson · reservations.json (FIX-e-burgos-023)', () => {
+  const reservation = (app: string, extra: Json = {}) => ({ spec: 'spec-x-001-a', app, created_at: '2026-01-01', ...extra });
+
+  it('una reserva liberada de un lado y tocada del otro es conflicto', () => {
+    const base = { policy: 'warn', reservations: [reservation('api', { migration: '5' }), reservation('web')] };
+    const ours = { policy: 'warn', reservations: [] };
+    const theirs = { policy: 'warn', reservations: [reservation('api', { migration: '6' }), reservation('web')] };
+    const { doc, conflicts } = lib.mergeJson(base, ours, theirs);
+    expect(conflicts.map((c) => c.path)).toEqual(['reservations[spec-x-001-a:api]']);
+    expect(doc.reservations).toHaveLength(1);
+  });
+
+  it('reservas de dos apps de la misma spec se unen por spec+app', () => {
+    const base = { policy: 'warn', reservations: [reservation('api')] };
+    const ours = { policy: 'warn', reservations: [reservation('api'), reservation('web')] };
+    const theirs = { policy: 'warn', reservations: [reservation('api', { migration: '7' })] };
+    const { doc, conflicts } = lib.mergeJson(base, ours, theirs);
+    expect(conflicts).toEqual([]);
+    expect(doc.reservations).toEqual([reservation('api', { migration: '7' }), reservation('web')]);
+  });
+});
+
+describe('mergeJson · detalles (FIX-e-burgos-023)', () => {
+  it('una clave __proto__ sobrevive al merge como propiedad propia', () => {
+    const base = JSON.parse('{"a":1}');
+    const ours = JSON.parse('{"a":1,"x":1}');
+    const theirs = JSON.parse('{"a":1,"__proto__":{"keep":"me"}}');
+    const { doc, conflicts } = lib.mergeJson(base, ours, theirs);
+    expect(conflicts).toEqual([]);
+    expect(Object.hasOwn(doc, '__proto__')).toBe(true);
+    expect(lib.renderJsonWithConflicts(doc, [])).toContain('"__proto__": {');
+  });
+
+  it('un lado reordena un array con identidad y el otro solo agrega: queda el orden nuevo con el alta al final', () => {
+    const module = (name: string) => ({ module: name, spec: `spec-${name}` });
+    const base = { pending_modules: [module('a'), module('b'), module('c')] };
+    const ours = { pending_modules: [module('a'), module('b'), module('c'), module('d')] };
+    const theirs = { pending_modules: [module('c'), module('a'), module('b')] };
+    const { doc, conflicts } = lib.mergeJson(base, ours, theirs);
+    expect(conflicts).toEqual([]);
+    expect(doc.pending_modules.map((m: Json) => m.module)).toEqual(['c', 'a', 'b', 'd']);
+  });
+});
+
+describe('mergeConstitution · tablas que no se pueden mezclar por fila (FIX-e-burgos-023)', () => {
+  const header = ['| Subproyecto | Tipo | Rol en el sistema |', '| ----------- | ---- | ----------------- |'];
+  const wideHeader = ['| Subproyecto | Tipo | Rol en el sistema | Owner |', '| ----------- | ---- | ----------------- | ----- |'];
+  const doc = (...parts: string[]) => ['# Constitución', '', ...parts, '', '## Fin', ''].join('\n');
+  const rowA = '| apps/api | app | API |';
+  const rowB = '| apps/web | app | Web |';
+
+  it('un lado agrega una columna y el otro una fila: merge de texto', () => {
+    const result = lib.mergeConstitution(
+      doc(...header, rowA),
+      doc(...wideHeader, '| apps/api | app | API | ana |'),
+      doc(...header, rowA, rowB),
+    );
+    expect(result.fallback).toBe(true);
+  });
+
+  it('un lado borra la tabla y el otro le agrega una fila: merge de texto', () => {
+    const result = lib.mergeConstitution(doc('## T', ...header, rowA), doc('## T'), doc('## T', ...header, rowA, rowB));
+    expect(result.fallback).toBe(true);
+  });
+
+  it('un lado borra la tabla y el otro no la toca: se borra', () => {
+    const result = lib.mergeConstitution(doc('## T', ...header, rowA), doc('## T'), doc('## T', ...header, rowA));
+    expect(result.fallback).toBe(false);
+    expect(result.text).not.toContain(rowA);
+  });
+
+  it('una tabla con el mismo encabezado insertada antes corre las demás: merge de texto', () => {
+    const result = lib.mergeConstitution(
+      doc('## Back', ...header, rowA),
+      doc('## Front', ...header, rowB, '', '## Back', ...header, rowA),
+      doc('## Back', ...header, rowA, '| apps/worker | app | Jobs |'),
+    );
+    expect(result.fallback).toBe(true);
+  });
+});

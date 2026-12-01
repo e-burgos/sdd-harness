@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { resolve } from 'node:path';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import fs from 'fs-extra';
@@ -60,13 +60,16 @@ describe.skipIf(process.platform === 'win32')('sdd-merge.mjs (integration)', () 
     for (const repo of repos) rmSync(repo, { recursive: true, force: true });
   });
 
-  const git = (repo: string, ...args: string[]): Run => {
+  const gitWithEnv = (env: NodeJS.ProcessEnv, repo: string, ...args: string[]): Run => {
     const run = spawnSync('git', ['-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], {
       cwd: repo,
       encoding: 'utf-8',
+      env,
     });
     return { status: run.status, output: `${run.stdout ?? ''}${run.stderr ?? ''}` };
   };
+
+  const git = (repo: string, ...args: string[]): Run => gitWithEnv(process.env, repo, ...args);
 
   const mergeScript = (repo: string, ...args: string[]): Run => {
     const run = spawnSync('node', [resolve(repo, 'sdd/scripts/sdd-merge.mjs'), ...args], { cwd: repo, encoding: 'utf-8' });
@@ -101,10 +104,13 @@ describe.skipIf(process.platform === 'win32')('sdd-merge.mjs (integration)', () 
     commitAll(repo, branch);
   };
 
-  const mergeBranches = (repo: string, left: string, right: string) => {
+  const mergeBranches = (repo: string, left: string, right: string, env: NodeJS.ProcessEnv = process.env) => {
     expect(git(repo, 'checkout', left).status).toBe(0);
-    return git(repo, 'merge', '--no-edit', right);
+    return gitWithEnv(env, repo, 'merge', '--no-edit', right);
   };
+
+  const driverOf = (kind: string) =>
+    `node 'sdd/scripts/sdd-merge.mjs' driver ${kind} %O %A %B %P || { code=$?; [ $code -eq 127 ] || exit $code; git merge-file -L ours -L base -L theirs %A %O %B; }`;
 
   it('el kit trae el script y las líneas de atributos', async () => {
     expect(await fs.pathExists(resolve(kitSource, 'sdd/scripts/sdd-merge.mjs'))).toBe(true);
@@ -162,16 +168,19 @@ describe.skipIf(process.platform === 'win32')('sdd-merge.mjs (integration)', () 
     expect(mergeScript(repo, 'status', '--json').output).toContain('"sdd-json": false');
     expect(mergeScript(repo, 'install').status).toBe(0);
     const first = git(repo, 'config', '--local', '--get-regexp', '^merge\\.sdd-').output;
-    expect(first).toContain('merge.sdd-json.driver node sdd/scripts/sdd-merge.mjs driver json %O %A %B %P');
-    expect(first).toContain('merge.sdd-constitution.driver node sdd/scripts/sdd-merge.mjs driver constitution %O %A %B %P');
-    expect(first).toContain('merge.sdd-generated.driver node sdd/scripts/sdd-merge.mjs driver generated %O %A %B %P');
+    expect(first).toContain(`merge.sdd-json.driver ${driverOf('json')}`);
+    expect(first).toContain(`merge.sdd-constitution.driver ${driverOf('constitution')}`);
+    expect(first).toContain(`merge.sdd-generated.driver ${driverOf('generated')}`);
     expect(mergeScript(repo, 'install').status).toBe(0);
     expect(git(repo, 'config', '--local', '--get-regexp', '^merge\\.sdd-').output).toBe(first);
     const status = JSON.parse(mergeScript(repo, 'status', '--json').output);
     expect(status).toEqual({
       repository: true,
       drivers: { 'sdd-json': true, 'sdd-constitution': true, 'sdd-generated': true },
+      states: { 'sdd-json': 'ok', 'sdd-constitution': 'ok', 'sdd-generated': 'ok' },
       attributes: true,
+      node: true,
+      ok: true,
     });
   });
 
@@ -276,5 +285,131 @@ describe.skipIf(process.platform === 'win32')('sdd-merge.mjs (integration)', () 
     expect(merged.status).not.toBe(0);
     expect(merged.output).toContain('CONFLICT');
     expect(await read(repo, 'sdd/api.json')).toContain('<<<<<<< HEAD');
+  });
+
+  describe('FIX-e-burgos-023', () => {
+    const changelogEntry = (change: string) => ({ date: '2026-01-01', change });
+    const withChangelog = (...changes: string[]) =>
+      jsonText(apiDoc(endpoint('EP-001', { changelog: changes.map(changelogEntry) })));
+
+    it('install reescribe un driver viejo sin comillas y status lo marca desactualizado antes', async () => {
+      const repo = await makeRepo();
+      git(repo, 'config', '--local', 'merge.sdd-json.driver', 'node sdd/scripts/sdd-merge.mjs driver json %O %A %B %P');
+      const before = JSON.parse(mergeScript(repo, 'status', '--json').output);
+      expect(before.states['sdd-json']).toBe('outdated');
+      expect(before.drivers['sdd-json']).toBe(false);
+      expect(before.ok).toBe(false);
+      expect(mergeScript(repo, 'install', '--quiet').status).toBe(0);
+      expect(git(repo, 'config', '--local', '--get', 'merge.sdd-json.driver').output.trim()).toBe(driverOf('json'));
+      expect(JSON.parse(mergeScript(repo, 'status', '--json').output).ok).toBe(true);
+    });
+
+    it('status avisa cuando el script del driver no existe', async () => {
+      const repo = await makeRepo();
+      git(repo, 'config', '--local', 'merge.sdd-json.driver', "node 'gone/sdd-merge.mjs' driver json %O %A %B %P");
+      const status = JSON.parse(mergeScript(repo, 'status', '--json').output);
+      expect(status.states['sdd-json']).toBe('script missing');
+      expect(status.ok).toBe(false);
+      expect(mergeScript(repo, 'status').output).toContain('merge.sdd-json        : script missing');
+    });
+
+    it('el driver arranca con sdd/ en una ruta con espacios', async () => {
+      const repo = mkdtempSync(resolve(tmpdir(), 'harness-merge-repo-'));
+      repos.push(repo);
+      const project = 'my project';
+      const registry = `${project}/sdd/api.json`;
+      await fs.copy(resolve(kitSource, 'sdd'), resolve(repo, project, 'sdd'));
+      git(repo, 'init', '-b', 'main');
+      git(repo, 'config', 'user.name', 'Merge Test');
+      git(repo, 'config', 'user.email', 'merge@example.test');
+      expect(mergeScript(resolve(repo, project), 'install', '--quiet').status).toBe(0);
+      await write(repo, registry, jsonText(apiDoc(endpoint('EP-001'))));
+      commitAll(repo, 'base');
+      await branchWith(repo, 'a', { [registry]: jsonText(apiDoc(endpoint('EP-001'), endpoint('EP-002'))) });
+      await branchWith(repo, 'b', { [registry]: jsonText(apiDoc(endpoint('EP-001'), endpoint('EP-003'))) });
+      expect(mergeBranches(repo, 'a', 'b').status).toBe(0);
+      const doc = JSON.parse(await read(repo, registry));
+      expect(doc['apps/api'].endpoints.map((e: { id: string }) => e.id)).toEqual(['EP-001', 'EP-002', 'EP-003']);
+    });
+
+    it('sin node en el PATH el driver cae a git merge-file y deja marcadores reales', async (context) => {
+      const pathWithoutNode = '/usr/bin:/bin';
+      if (['/usr/bin/node', '/bin/node'].some(existsSync) || !existsSync('/usr/bin/git')) context.skip();
+      const repo = await makeRepo();
+      await branchWith(repo, 'a', { 'sdd/api.json': jsonText(apiDoc(endpoint('EP-001'), endpoint('EP-002'))) });
+      await branchWith(repo, 'b', { 'sdd/api.json': jsonText(apiDoc(endpoint('EP-001'), endpoint('EP-003'))) });
+      const merged = mergeBranches(repo, 'a', 'b', { ...process.env, PATH: pathWithoutNode });
+      expect(merged.status).not.toBe(0);
+      const text = await read(repo, 'sdd/api.json');
+      expect(text).toContain('<<<<<<< ours');
+      expect(text).toContain('"id": "EP-002"');
+      expect(text).toContain('"id": "EP-003"');
+      expect(text).toContain('>>>>>>> theirs');
+    });
+
+    it('un error real de git merge-file sale distinto de 0, avisa y deja el archivo como ours', async () => {
+      const repo = await makeRepo();
+      const ours = '{ "a": 10,\n "b": 2 }\n';
+      await branchWith(repo, 'a', { 'sdd/api.json': ours });
+      await branchWith(repo, 'b', { 'sdd/api.json': '{ "a": 1,\n "b": 2 }\u0000\n' });
+      const merged = mergeBranches(repo, 'a', 'b');
+      expect(merged.status).not.toBe(0);
+      expect(merged.output).toContain('[sdd-merge] ✗ git merge-file failed');
+      expect(await read(repo, 'sdd/api.json')).toBe(ours);
+    });
+
+    it('la misma entrada de changelog editada distinto en dos ramas queda en conflicto', async () => {
+      const repo = await makeRepo();
+      await write(repo, 'sdd/api.json', withChangelog('created'));
+      commitAll(repo, 'changelog');
+      await branchWith(repo, 'a', { 'sdd/api.json': withChangelog('created by a') });
+      await branchWith(repo, 'b', { 'sdd/api.json': withChangelog('created by b') });
+      const merged = mergeBranches(repo, 'a', 'b');
+      expect(merged.status).not.toBe(0);
+      expect(merged.output).toContain('apps/api.endpoints[EP-001].changelog');
+      expect(await read(repo, 'sdd/api.json')).toContain('<<<<<<< ours');
+    });
+
+    it('una reserva liberada en una rama y tocada en la otra queda en conflicto', async () => {
+      const repo = await makeRepo();
+      const reservation = (app: string, extra: Record<string, unknown> = {}) => ({
+        spec: 'spec-x-001-a',
+        app,
+        created_at: '2026-01-01',
+        ...extra,
+      });
+      await write(repo, 'sdd/reservations.json', jsonText({ policy: 'warn', reservations: [reservation('api', { migration: '5' }), reservation('web')] }));
+      commitAll(repo, 'reservations');
+      await branchWith(repo, 'a', { 'sdd/reservations.json': jsonText({ policy: 'warn', reservations: [] }) });
+      await branchWith(repo, 'b', {
+        'sdd/reservations.json': jsonText({ policy: 'warn', reservations: [reservation('api', { migration: '6' }), reservation('web')] }),
+      });
+      const merged = mergeBranches(repo, 'a', 'b');
+      expect(merged.status).not.toBe(0);
+      expect(merged.output).toContain('reservations[spec-x-001-a:api]');
+    });
+
+    it('constitution.md: columna nueva en una rama y fila nueva en la otra no pierde la fila', async () => {
+      const repo = await makeRepo();
+      const wide = [
+        '# Constitution',
+        '',
+        '| Subproyecto | Tipo | Rol en el sistema | Owner |',
+        '| ----------- | ---- | ----------------- | ----- |',
+        '| apps/a | api | Gateway | ana |',
+        '',
+        'closing',
+        '',
+      ].join('\n');
+      await branchWith(repo, 'a', { 'sdd/context/constitution.md': wide });
+      await branchWith(repo, 'b', {
+        'sdd/context/constitution.md': constitutionText('| apps/a | api | Gateway |', '| apps/b | web | Portal |'),
+      });
+      const merged = mergeBranches(repo, 'a', 'b');
+      expect(merged.status).not.toBe(0);
+      const text = await read(repo, 'sdd/context/constitution.md');
+      expect(text).toContain('<<<<<<< ours');
+      expect(text).toContain('| apps/b | web | Portal |');
+    });
   });
 });

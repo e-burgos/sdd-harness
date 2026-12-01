@@ -30,11 +30,11 @@ function failure(text) {
   return { text, structured: { error: text }, isError: true };
 }
 
-async function contextOf(args, project) {
+async function contextOf(args, project, { signal } = {}) {
   const cycle = args.cycle ?? openCycleOf(project.path, args.spec);
   if (cycle === null) return failure(`${args.spec} has no single open cycle: pass "cycle" (cycle-XX)`);
   const argv = [args.spec, cycle, args.role, ...(args.unit ? [args.unit] : []), ...(args.app ? ['--app', args.app] : []), '--stdout'];
-  const run = await runKitScript(project.path, 'sdd-pack.mjs', argv);
+  const run = await runKitScript(project.path, 'sdd-pack.mjs', argv, { signal });
   if (run.failure) return failure(`could not run sdd-pack.mjs: ${run.failure}`);
   if (run.exitCode !== 0) return failure(`[exit ${run.exitCode}]\n${`${run.stdout}${run.stderr}`.trim()}`);
   const text = run.stdout;
@@ -63,7 +63,7 @@ export function createOwnTools({ projects }) {
       description: 'Short state of a project: kit version, profile, open cycles and fixes (every worktree), reservations and health lines. Does not run the full validation.',
       writes: false,
       args: [],
-      run: async (_args, project) => buildStatus(project.path),
+      run: async (_args, project, options) => buildStatus(project.path, options),
     },
     {
       name: 'context',

@@ -128,15 +128,19 @@ const cycleTasks = new Map(
   cycleTasksFiles.map((f) => [f, validate(f, 'cycle-tasks.schema.json')]),
 );
 
-const TECH_DECISIONS_HEADING_RE = /^#{1,6}\s+(decisiones t[eé]cnicas|technical decisions)\b.*$/im;
+const TECH_DECISIONS_HEADING_RE = /^(#{1,6})\s+(?:\d+(?:\.\d+)*\.?\s+)?(decisiones t[eé]cnicas|technical decisions)\b.*$/im;
 
 function technicalDecisionsSection(markdown) {
   const heading = TECH_DECISIONS_HEADING_RE.exec(markdown);
   if (!heading) return '';
   const rest = markdown.slice(heading.index + heading[0].length);
-  const next = /^#{1,6}\s/m.exec(rest);
+  const next = new RegExp(`^#{1,${heading[1].length}}\\s`, 'm').exec(rest);
   return (next ? rest.slice(0, next.index) : rest).trim();
 }
+
+const literalPattern = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const mentionsName = (section, name) => new RegExp(`(?<![\\w-])${literalPattern(name)}(?![\\w-])`, 'iu').test(section);
 
 function growthNames(items) {
   return (items ?? [])
@@ -147,10 +151,10 @@ function growthNames(items) {
 function planJustifiesGrowth(cycleDir, cycle) {
   const planPath = join(cycleDir, 'plan.md');
   if (!existsSync(planPath)) return false;
-  const section = technicalDecisionsSection(readFileSync(planPath, 'utf8')).toLowerCase();
+  const section = technicalDecisionsSection(readFileSync(planPath, 'utf8'));
   if (!section) return false;
   const names = [...growthNames(cycle.tables_created), ...growthNames(cycle.endpoints_implemented)];
-  return names.some((name) => section.includes(name.toLowerCase()));
+  return names.length > 0 && names.every((name) => mentionsName(section, name));
 }
 
 // ---- 2. Per-cycle task rules ----
@@ -770,12 +774,19 @@ if (existsSync(join(SDD, 'tools.json'))) {
   try {
     const mcp = await import(new URL('./lib/mcp-register.mjs', import.meta.url));
     if (mcp.sddMcpEnabled(toolsDoc)) {
-      const harness = { '.mcp.json': 'Claude Code', '.vscode/mcp.json': 'Copilot', '.gemini/settings.json': 'Gemini CLI, Antigravity' };
-      const missing = Object.entries(mcp.registrationStates(REPO))
-        .filter(([, state]) => state === 'missing')
-        .map(([file]) => `${file} (${harness[file]})`);
+      const harness = Object.fromEntries((mcp.SDD_MCP_TARGETS ?? []).map((target) => [target.file, target.label]));
+      const states = Object.entries(mcp.registrationStates(REPO));
+      const filesIn = (wanted) => states.filter(([, state]) => wanted.includes(state)).map(([file]) => (harness[file] ? `${file} (${harness[file]})` : file));
+      const missing = filesIn(['missing']);
       if (missing.length > 0) {
         warn('tools.json', `sdd_mcp on but the "sdd" server is not registered in ${missing.join(', ')} — run pnpm sdd:mcp --project`);
+      }
+      const unreadable = filesIn(['broken', 'invalid-container']);
+      if (unreadable.length > 0) {
+        warn(
+          'tools.json',
+          `sdd_mcp on but ${unreadable.join(', ')} could not be parsed (comments or a malformed server section?) — the kit left it untouched: add the "sdd" server by hand (command "node", args ["sdd/scripts/sdd-mcp.mjs"])`,
+        );
       }
     }
   } catch {}

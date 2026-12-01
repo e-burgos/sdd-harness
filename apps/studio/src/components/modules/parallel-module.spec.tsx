@@ -269,6 +269,16 @@ describe('Kit › Paralelo', () => {
     expect(screen.queryByRole('button', { name: 'Registrar' })).toBeNull();
   });
 
+  it('shows an outdated driver of a newer kit and offers to register it again', async () => {
+    const outdated = { ...DRIVERS_ON, states: { json: 'ok', constitution: 'outdated', generated: 'script missing' }, node: false, ok: false };
+    setup('kit', 'parallel', { answers: { 'kit.mergeDrivers.status': () => outdated } });
+    expect(await screen.findByTestId('merge-driver-constitution')).toHaveTextContent('desactualizado');
+    expect(screen.getByTestId('merge-driver-generated')).toHaveTextContent('falta el script');
+    expect(screen.getByTestId('merge-driver-json')).toHaveTextContent('registrado');
+    expect(screen.getByText(/Git no encuentra node/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Registrar' })).toBeInTheDocument();
+  });
+
   it('formats the registries and shows the clean state', async () => {
     let dirty = true;
     const { requests } = setup('kit', 'parallel', {

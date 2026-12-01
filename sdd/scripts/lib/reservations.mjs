@@ -12,7 +12,9 @@ const REGISTRY_META_RE = /^[_$]/;
 
 export const appName = (key) => String(key ?? '').replace(APP_ROOT_RE, '');
 
-export const sameApp = (a, b) => appName(a) === appName(b);
+export const appPath = (key) => (APP_ROOT_RE.test(String(key ?? '')) ? String(key) : `apps/${String(key ?? '')}`);
+
+export const sameApp = (a, b) => appPath(a) === appPath(b);
 
 export const formatId = (kind, number) => `${KINDS[kind].prefix}-${String(number).padStart(3, '0')}`;
 
@@ -35,11 +37,29 @@ export function registryItems(doc, kind) {
     );
 }
 
-export function usedNumbers(doc, kind, app) {
+const specIdOfFolder = (folder) => String(folder ?? '').split('/').pop();
+
+export function usedNumbers(doc, kind, app, exceptSpec = null) {
   return new Set(
     registryItems(doc, kind)
-      .filter((item) => sameApp(item.app, app) && item.number !== null)
+      .filter((item) => sameApp(item.app, app) && item.number !== null && (exceptSpec === null || specIdOfFolder(item.spec) !== exceptSpec))
       .map((item) => item.number),
+  );
+}
+
+function consumesOf(doc) {
+  return Object.entries(doc ?? {})
+    .filter(([key, value]) => !REGISTRY_META_RE.test(key) && value && typeof value === 'object')
+    .flatMap(([, value]) => Object.values(value).filter(Array.isArray).flat())
+    .flatMap((entry) => (Array.isArray(entry?.consumes) ? entry.consumes : []));
+}
+
+export function consumedNumbers(docs, kind) {
+  return new Set(
+    docs
+      .flatMap(consumesOf)
+      .map((id) => numberOfId(kind, id))
+      .filter((number) => number !== null),
   );
 }
 
@@ -77,6 +97,15 @@ export function firstFreeRange(taken, count, max = MAX_ID) {
   return null;
 }
 
+const isFreeSpan = (taken, from, to, max) => from >= 1 && to <= max && Array.from({ length: to - from + 1 }, (_, i) => from + i).every((number) => !taken.has(number));
+
+export function widenRange(held, count, taken, max = MAX_ID) {
+  if (!Number.isInteger(count) || count < 1) return null;
+  if (isFreeSpan(taken, held.to + 1, held.to + count, max)) return { range: { from: held.from, to: held.to + count }, added: { from: held.to + 1, to: held.to + count } };
+  if (isFreeSpan(taken, held.from - count, held.from - 1, max)) return { range: { from: held.from - count, to: held.to }, added: { from: held.from - count, to: held.from - 1 } };
+  return null;
+}
+
 export function describeRange(kind, range) {
   const first = formatId(kind, range.from);
   return range.from === range.to ? first : `${first}..${formatId(kind, range.to)}`;
@@ -86,9 +115,14 @@ export const rangesOverlap = (a, b) => a.from <= b.to && b.from <= a.to;
 
 export const inRange = (range, number) => range.from <= number && number <= range.to;
 
+const NOT_A_MIGRATION_RE = /^\.|\.(md|markdown|txt|rst|adoc)$/i;
+const FLYWAY_RE = /^V(\d+)(?:[._]\d+)*__/;
+const NUMBERED_RE = /^(\d+)(?=[_.-]|$)/;
+
 export function migrationPrefixOf(name) {
-  const match = /^(\d+)/.exec(String(name));
-  return match ? match[1] : null;
+  const text = String(name);
+  if (NOT_A_MIGRATION_RE.test(text)) return null;
+  return FLYWAY_RE.exec(text)?.[1] ?? NUMBERED_RE.exec(text)?.[1] ?? null;
 }
 
 const pad2 = (value) => String(value).padStart(2, '0');
@@ -132,15 +166,13 @@ export function overlapProblems(reservations, statusBySpec) {
           problems.push(`${a.spec} and ${b.spec} both reserve ${describeRange(kind, a[kind])} / ${describeRange(kind, b[kind])} in ${appName(a.app)}`);
         }
       }
-      if (a.migration && a.migration === b.migration) problems.push(`${a.spec} and ${b.spec} both reserve migration prefix ${a.migration}`);
+      if (a.migration && a.migration === b.migration && sameApp(a.app, b.app)) problems.push(`${a.spec} and ${b.spec} both reserve migration prefix ${a.migration}`);
     }
   }
   return problems;
 }
 
 function violationFor(reservations, statusBySpec, kind, item) {
-  const own = reservationFor(reservations, item.spec, item.app);
-  if (own?.[kind] && !inRange(own[kind], item.number)) return `${item.id} is outside the ${describeRange(kind, own[kind])} reserved for it`;
   const foreign = openReservations(reservations, statusBySpec).find(
     (reservation) => reservation.spec !== item.spec && sameApp(reservation.app, item.app) && reservation[kind] && inRange(reservation[kind], item.number),
   );

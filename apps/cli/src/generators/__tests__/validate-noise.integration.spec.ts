@@ -96,13 +96,47 @@ describe.skipIf(process.platform === 'win32')('validate-sdd.mjs permanent warnin
     });
 
     it.each([
-      ['## Decisiones técnicas', 'Se crea la tabla orders.'],
-      ['## decisiones tecnicas'.replace('tecnicas', 'técnicas') + ' del ciclo', 'Expone EP-001.'],
-      ['### Technical decisions (final)', 'Table ORDERS holds them.'],
+      ['## Decisiones técnicas', 'Se crea la tabla orders, expuesta por EP-001.'],
+      ['## decisiones tecnicas'.replace('tecnicas', 'técnicas') + ' del ciclo', 'Expone EP-001 sobre orders.'],
+      ['### Technical decisions (final)', 'Table ORDERS holds them; EP-001 reads it.'],
+      ['## 3. Decisiones técnicas', 'Tabla orders y EP-001.'],
+      ['## 2.1 Technical decisions', '### Data\nTable orders.\n### API\nEP-001.'],
     ])('stays quiet when "%s" justifies the growth', (heading, body) => {
       completedWithGrowth();
       writePlan(`# plan\n\n${heading}\n${body}\n\n## Tasks\n`);
       expect(lineAbout(validate(), 'flow: lite created')).toHaveLength(0);
+    });
+
+    it.each([
+      ['names one table of three', { tables_created: ['orders', 'payments', 'refunds'], endpoints_implemented: [] }, 'Tabla orders.'],
+      ['names EP-0012 for EP-001', { tables_created: [], endpoints_implemented: ['EP-001'] }, 'Se consume EP-0012 sin cambios.'],
+      ['names username for user', { tables_created: ['user'], endpoints_implemented: [] }, 'Validate username length.'],
+      ['names the table after the section ends', { tables_created: ['orders'], endpoints_implemented: [] }, 'nada\n## Next\norders'],
+    ])('still warns when the plan %s', (_label, growth, body) => {
+      writeCycle({ status: 'completed', completed_at: '2026-09-09', ...growth });
+      writePlan(`# plan\n\n## Decisiones técnicas\n${body}\n`);
+      expect(lineAbout(validate(), 'flow: lite created')).toHaveLength(1);
+    });
+  });
+
+  describe('sdd MCP registration', () => {
+    const vscodeConfig = () => resolve(ws, '.vscode/mcp.json');
+
+    it('warns, without failing, when a harness config cannot be parsed', () => {
+      const original = fs.existsSync(vscodeConfig()) ? readFileSync(vscodeConfig(), 'utf-8') : null;
+      fs.ensureDirSync(resolve(ws, '.vscode'));
+      writeFileSync(vscodeConfig(), '{\n  // mine\n  "servers": {}\n}\n');
+      try {
+        const result = validate();
+        expect(result.status).toBe(0);
+        const lines = lineAbout(result, 'could not be parsed');
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toContain('.vscode/mcp.json (Copilot)');
+        expect(lines[0]).toContain('add the "sdd" server by hand');
+      } finally {
+        if (original === null) rmSync(vscodeConfig(), { force: true });
+        else writeFileSync(vscodeConfig(), original);
+      }
     });
   });
 
@@ -191,6 +225,37 @@ describe.skipIf(process.platform === 'win32')('validate-sdd.mjs permanent warnin
       expect(result.status).toBe(1);
       expect(result.output).toContain('invalid JSON: sdd/api.json');
       run('sdd-format.mjs');
+    });
+
+    it.each([
+      ['a duplicate key', '{"a": 1, "a": 2}', 'duplicate key "a"'],
+      ['an integer beyond the safe range', '{"n": 12345678901234567890}', 'beyond the safe range'],
+      ['a number that overflows', '{"n": 1e400}', 'out of range'],
+    ])('skips a registry with %s instead of changing its data and exits 1', (_label, text, reason) => {
+      const target = resolve(ws, 'sdd/api.json');
+      const original = readFileSync(target, 'utf-8');
+      writeFileSync(target, text);
+      try {
+        const result = run('sdd-format.mjs');
+        expect(result.status).toBe(1);
+        expect(result.output).toContain('skipped sdd/api.json');
+        expect(result.output).toContain(reason);
+        expect(readFileSync(target, 'utf-8')).toBe(text);
+        expect(JSON.parse(run('sdd-format.mjs', ['--json']).output).lossy[0].file).toBe('api.json');
+      } finally {
+        writeFileSync(target, original);
+      }
+    });
+
+    it('still rewrites a repeated key name that lives in different objects', () => {
+      const target = resolve(ws, 'sdd/api.json');
+      const original = readFileSync(target, 'utf-8');
+      writeFileSync(target, '{"a": {"id": 1}, "b": [{"id": 2}, {"id": 3}], "id": "x"}');
+      try {
+        expect(run('sdd-format.mjs').status).toBe(0);
+      } finally {
+        writeFileSync(target, original);
+      }
     });
 
     it('prints its usage with --help', () => {

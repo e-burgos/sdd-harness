@@ -23,21 +23,23 @@ const parseWith = <T>(schema: { safeParse: (value: unknown) => { success: true; 
   return parsed.data;
 };
 
+const flag = (name: string, value: string | number): string => `--${name}=${value}`;
+
 export function fixOpenArgs(request: KitFixOpenRequest): string[] {
-  const args = [request.spec ?? '-', request.title, '--type', request.type, '--severity', request.severity];
-  if (request.description) args.push('--description', request.description);
-  if (request.author) args.push('--author', request.author);
+  const args = [request.spec ?? '-', request.title, flag('type', request.type), flag('severity', request.severity)];
+  if (request.description) args.push(flag('description', request.description));
+  if (request.author) args.push(flag('author', request.author));
   return args;
 }
 
 export function fixCloseArgs(request: KitFixCloseRequest): string[] {
-  const args = ['close', request.fix, '--files', request.files.join(',')];
-  if (request.tokens !== undefined) args.push('--tokens', String(request.tokens));
-  else args.push('--tokens-in', String(request.tokensIn), '--tokens-out', String(request.tokensOut));
-  args.push('--model', request.model, '--effort', request.effort, '--agent', request.agent);
-  if (request.source) args.push('--source', request.source);
+  const args = ['close', request.fix, flag('files', request.files.join(','))];
+  if (request.tokens !== undefined) args.push(flag('tokens', request.tokens));
+  else args.push(flag('tokens-in', String(request.tokensIn)), flag('tokens-out', String(request.tokensOut)));
+  args.push(flag('model', request.model), flag('effort', request.effort), flag('agent', request.agent));
+  if (request.source) args.push(flag('source', request.source));
   if (request.approx) args.push('--approx');
-  if (request.test) args.push('--test', request.test);
+  if (request.test) args.push(flag('test', request.test));
   return args;
 }
 
@@ -81,12 +83,14 @@ async function runReserveAction(run: ScriptRunner, args: string[]): Promise<void
 
 export function reserveArgs(request: KitReserveRequest): string[] {
   const args = [request.spec];
-  if (request.app) args.push('--app', request.app);
-  if (request.ep) args.push('--ep', String(request.ep));
-  if (request.comp) args.push('--comp', String(request.comp));
+  if (request.app) args.push(flag('app', request.app));
+  if (request.ep) args.push(flag('ep', request.ep));
+  if (request.comp) args.push(flag('comp', request.comp));
   if (request.migration) args.push('--migration');
   return args;
 }
+
+export const releaseArgs = (request: KitReleaseRequest): string[] => ['release', request.spec, ...(request.app ? [flag('app', request.app)] : [])];
 
 export async function reserve(root: string, run: ScriptRunner, request: KitReserveRequest): Promise<KitReservations> {
   await runReserveAction(run, reserveArgs(request));
@@ -94,7 +98,7 @@ export async function reserve(root: string, run: ScriptRunner, request: KitReser
 }
 
 export async function release(root: string, run: ScriptRunner, request: KitReleaseRequest): Promise<KitReservations> {
-  await runReserveAction(run, ['release', request.spec, ...(request.app ? ['--app', request.app] : [])]);
+  await runReserveAction(run, releaseArgs(request));
   return listReservations(root, run);
 }
 
@@ -103,14 +107,22 @@ export async function pruneReservations(root: string, run: ScriptRunner): Promis
   return listReservations(root, run);
 }
 
+const byDriverKind = (record: Record<string, unknown> | undefined) => ({
+  json: record?.['sdd-json'],
+  constitution: record?.['sdd-constitution'],
+  generated: record?.['sdd-generated'],
+});
+
 const mergeDriversOf = (raw: unknown): KitMergeDrivers => {
-  const body = raw as { repository?: unknown; drivers?: Record<string, unknown>; attributes?: unknown };
+  const body = raw as { repository?: unknown; drivers?: Record<string, unknown>; states?: Record<string, unknown>; attributes?: unknown; node?: unknown };
   return parseWith(
     KitMergeDrivers,
     {
       repository: body.repository,
       attributes: body.attributes,
-      drivers: { json: body.drivers?.['sdd-json'], constitution: body.drivers?.['sdd-constitution'], generated: body.drivers?.['sdd-generated'] },
+      drivers: byDriverKind(body.drivers),
+      ...(body.states ? { states: byDriverKind(body.states) } : {}),
+      ...(typeof body.node === 'boolean' ? { node: body.node } : {}),
     },
     'sdd-merge',
   );

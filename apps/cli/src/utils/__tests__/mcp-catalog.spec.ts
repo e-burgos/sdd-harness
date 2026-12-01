@@ -120,6 +120,15 @@ describe('inputSchema derivado', () => {
     expect(reads.description).toContain('Read-only');
     expect(reads.annotations.readOnlyHint).toBe(true);
   });
+
+  it('solo los comandos que borran estado se anuncian destructivos', () => {
+    const destructive = commands.filter((command) => catalog.toolOf(command).annotations.destructiveHint).map((command) => command.name);
+    expect(destructive).toEqual(['reserve_release', 'reserve_prune', 'release']);
+  });
+
+  it('project lleva una descripción corta en cada schema', () => {
+    expect(catalog.inputSchemaOf(named('gate')).properties.project.description.length).toBeLessThanOrEqual(30);
+  });
 });
 
 describe('validateArguments', () => {
@@ -143,10 +152,21 @@ describe('validateArguments', () => {
     );
   });
 
-  it('rechaza valores que empiezan con guion aunque el catálogo no lo diga', () => {
+  it('rechaza posicionales que empiezan con guion y flags con guion si el script no acepta --flag=valor', () => {
     expect(catalog.validateArguments(named('fix_open'), { ...fix, title: '--type' })).toEqual([expect.stringContaining('must not start with "-"')]);
-    expect(catalog.validateArguments(named('fix_open'), { ...fix, description: '-x' })).toHaveLength(1);
     expect(catalog.validateArguments(named('use'), { unit: '--json' })).not.toEqual([]);
+    expect(catalog.validateArguments({ ...named('fix_open'), inline_flags: false }, { ...fix, description: '-x' })).toHaveLength(1);
+  });
+
+  it('acepta texto libre que empieza con guion en flags de scripts con inline_flags', () => {
+    expect(catalog.validateArguments(named('fix_open'), { ...fix, description: '- punto uno\n- punto dos', justification: '--type=HOTFIX' })).toEqual([]);
+    expect(catalog.buildArgv(named('fix_open'), { ...fix, description: '--type=HOTFIX' })).toEqual([
+      'sdd-mcp', 'Crash on start', '--type=BUGFIX', '--severity=high', '--description=--type=HOTFIX', '--json',
+    ]);
+  });
+
+  it('el título del fix no admite saltos de línea', () => {
+    expect(catalog.validateArguments(named('fix_open'), { ...fix, title: 'uno\ndos' })).toEqual([expect.stringContaining('title: does not match')]);
   });
 
   it('rechaza rutas con .. o absolutas en los argumentos de tipo path', () => {
@@ -177,11 +197,23 @@ describe('validateArguments', () => {
 describe('buildArgv', () => {
   it('arma posicionales, flags y --json en ese orden, sin shell', () => {
     const argv = catalog.buildArgv(named('fix_open'), { spec: '-', title: 'Un título con espacios', type: 'FIX', severity: 'low', hours: 2 });
-    expect(argv).toEqual(['-', 'Un título con espacios', '--type', 'FIX', '--severity', 'low', '--hours', '2', '--json']);
+    expect(argv).toEqual(['-', 'Un título con espacios', '--type=FIX', '--severity=low', '--hours=2', '--json']);
+  });
+
+  it('sin inline_flags (catálogo viejo) mantiene --flag valor', () => {
+    const legacy = { ...named('fix_open'), inline_flags: undefined };
+    expect(catalog.buildArgv(legacy, { spec: '-', title: 'T', type: 'FIX', severity: 'low' })).toEqual(['-', 'T', '--type', 'FIX', '--severity', 'low', '--json']);
+  });
+
+  it('solo los scripts que aceptan --flag=valor lo declaran', () => {
+    const inline = commands.filter((command) => command.inline_flags).map((command) => command.name);
+    expect(inline).toEqual(['task_done', 'fix_open', 'fix_close', 'reserve', 'reserve_release', 'verify', 'pack']);
+    const valueFlags = commands.filter((command) => command.args.some((arg: Json) => arg.kind === 'flag')).map((command) => command.name);
+    expect(valueFlags).toEqual(inline);
   });
 
   it('antepone el prefijo fijo y pone el sufijo antes de los flags', () => {
-    expect(catalog.buildArgv(named('reserve_release'), { spec: 'sdd-mcp', app: 'apps/cli' })).toEqual(['release', 'sdd-mcp', '--app', 'apps/cli', '--json']);
+    expect(catalog.buildArgv(named('reserve_release'), { spec: 'sdd-mcp', app: 'apps/cli' })).toEqual(['release', 'sdd-mcp', '--app=apps/cli', '--json']);
     expect(catalog.buildArgv(named('format_check'), {})).toEqual(['--check', '--json']);
     expect(catalog.buildArgv(named('task_start'), { spec: 's', cycle: 'cycle-01', task: 'TASK-001', force: true })).toEqual(['s', 'cycle-01', 'TASK-001', 'start', '--force']);
   });
@@ -192,10 +224,10 @@ describe('buildArgv', () => {
       model: 'sonnet', effort: 'high', agent: 'implementor-back', approx: true, pack_miss: ['x.md', 'y.md'],
     });
     expect(argv).toEqual([
-      's', 'cycle-01', 'TASK-002', 'done', '--files', 'a.ts,b.ts', '--commit', 'abc1234', '--tokens-in', '10', '--tokens-out', '5',
-      '--model', 'sonnet', '--effort', 'high', '--agent', 'implementor-back', '--approx', '--pack-miss', 'x.md', '--pack-miss', 'y.md',
+      's', 'cycle-01', 'TASK-002', 'done', '--files=a.ts,b.ts', '--commit=abc1234', '--tokens-in=10', '--tokens-out=5',
+      '--model=sonnet', '--effort=high', '--agent=implementor-back', '--approx', '--pack-miss=x.md', '--pack-miss=y.md',
     ]);
-    expect(catalog.buildArgv(named('verify'), { app: 'apps/cli', mode: 'quick', max_workers: 2, files: [] })).toEqual(['apps/cli', 'quick', '--maxWorkers', '2', '--json']);
+    expect(catalog.buildArgv(named('verify'), { app: 'apps/cli', mode: 'quick', max_workers: 2, files: [] })).toEqual(['apps/cli', 'quick', '--maxWorkers=2', '--json']);
   });
 
   it('omite switches en false y no agrega --json a los comandos de texto', () => {

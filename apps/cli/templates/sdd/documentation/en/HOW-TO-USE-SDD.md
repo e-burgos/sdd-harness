@@ -389,8 +389,8 @@ overwrites it) says how each subproject is verified: `quick` and `full` are list
 `full_exclusive` marks a heavy `full`.
 
 ```bash
-pnpm sdd:verify <app> quick [--files a,b] [--unit TASK-NNN]   # per task; {files} in a command = --files
-pnpm sdd:verify <app> full  [--unit B-NN] [--reuse]           # end of block or cycle
+pnpm sdd:verify <app> quick [--files a,b] [--unit TASK-NNN] [--maxWorkers N]   # per task; {files} in a command = --files
+pnpm sdd:verify <app> full  [--unit B-NN] [--reuse] [--maxWorkers N]   # end of block or cycle
 pnpm sdd:verify --init                                        # seeds the missing entries
 ```
 
@@ -402,6 +402,20 @@ A `full` with `full_exclusive: true` takes a **machine-wide lease** (one heavy b
 all your repos and sessions): if busy it waits up to `--wait` (600 s) and exits with **code 75**.
 Exit codes: `0` ok · `1` a command failed · `2` invalid usage · `3` the subproject has no entry (run
 `--init`) · `75` lease not obtained.
+
+**Worker cap.** `--maxWorkers N` (or `--max-workers`) caps the parallelism of each command. Precedence:
+the flag, then `sdd/global.json → verify.max_workers` and, if missing, half of the CPUs. It is applied
+through the `{max_workers}` placeholder in the `verify.json` commands; direct `vitest`/`jest` commands get
+`--maxWorkers=N`, `nx run-many|affected` gets `--parallel=N`, and any other command is left alone and
+listed in a single warning. Child processes receive `SDD_MAX_WORKERS` and `NX_PARALLEL`; the cap used is
+printed and saved as `max_workers` in the result.
+
+**Canonical format of the registries.** `pnpm sdd:format` rewrites the kit registries (`global`, `api`,
+`components`, `schema`, `fixes`, `tasks`, `catalog`, `reservations`, `specs/index.json` and each cycle's
+`cycle.json`/`tasks.json`) with `JSON.stringify(doc, null, 2)` plus a final newline and LF: content never
+changes, only layout. `--check` only reports the files out of format and exits 1 if there are any (it
+writes nothing); `--json` gives structured output. `sdd:validate` warns when a registry is out of format.
+In repos with prettier, `sdd/**/*.json` goes in `.prettierignore`.
 
 **Prompt to the `sdd-implementor-front` agent (only if there are FE blocks, after the backend):**
 

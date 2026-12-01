@@ -201,5 +201,9 @@
       "file": "verify.schema.json"
     }
   ],
-  "memory": []
+  "memory": [
+    {
+      "file": "2026-12-01-fix-e-burgos-023.md"
+    }
+  ]
 }

@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { resolve, join } from 'node:path';
 import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
+import { promisify } from 'node:util';
 import { tmpdir } from 'node:os';
 import fs from 'fs-extra';
 
@@ -9,6 +10,7 @@ import { generateSDD } from '../sdd.generator.js';
 import { createSpec } from '../spec.generator.js';
 
 const REPO_ROOT = resolve(__dirname, '../../..');
+const runAsync = promisify(execFile);
 
 type Spec = { specId: string; folder: string };
 
@@ -90,15 +92,107 @@ describe.skipIf(process.platform === 'win32')('sdd-reserve.mjs (integration)', (
     expect(readFileSync(file('reservations.json'), 'utf-8')).toBe(`${JSON.stringify(doc, null, 2)}\n`);
   });
 
-  it('is idempotent: a second call reports the existing reservation and changes nothing', () => {
-    reserve('orders', '--ep', '3');
-    const before = readFileSync(file('reservations.json'), 'utf-8');
-    const again = reserve('orders', '--ep', '5', '--json');
-    expect(again.status).toBe(0);
+  it('a second call for the same kind widens the held range, and grants nothing (exit 1) when it cannot', () => {
+    reserve('orders', '--ep', '3', '--migration');
+    const again = reserve('orders', '--ep', '2', '--json');
+    expect(again.status, again.output).toBe(0);
     const out = JSON.parse(again.stdout);
-    expect(out.already.ep).toEqual({ from: 1, to: 3 });
-    expect(out.reserved).toEqual({});
+    expect(out.reserved.ep).toEqual({ from: 4, to: 5 });
+    expect(out.holds.ep).toEqual({ from: 1, to: 5 });
+    expect(readJson('reservations.json').reservations[0].ep).toEqual({ from: 1, to: 5 });
+    reserve('billing', '--ep', '1');
+    const before = readFileSync(file('reservations.json'), 'utf-8');
+    const blocked = reserve('orders', '--ep', '1');
+    expect(blocked.status).toBe(1);
+    expect(blocked.stderr).toContain('nothing was written');
+    const migration = reserve('orders', '--migration', '--json');
+    expect(migration.status).toBe(1);
+    expect(JSON.parse(migration.stdout)).toMatchObject({ ok: false, reserved: {}, already: { migration: '001' } });
     expect(readFileSync(file('reservations.json'), 'utf-8')).toBe(before);
+  });
+
+  it('widens around ids the spec already used before reserving, without warnings', () => {
+    writeApi([{ id: 'EP-001', spec: orders }, { id: 'EP-002', spec: orders }]);
+    expect(JSON.parse(reserve('orders', '--ep', '2', '--json').stdout).reserved.ep).toEqual({ from: 3, to: 4 });
+    writeApi([{ id: 'EP-001', spec: orders }, { id: 'EP-002', spec: orders }, { id: 'EP-005', spec: orders }]);
+    expect(JSON.parse(reserve('orders', '--ep', '2', '--json').stdout).holds.ep).toEqual({ from: 3, to: 6 });
+    const result = validate();
+    expect(result.status, result.output).toBe(0);
+    expect(result.output).not.toContain('reservations.json');
+  });
+
+  it('never replaces an unreadable reservations.json', () => {
+    reserve('orders', '--ep', '2');
+    const broken = `${readFileSync(file('reservations.json'), 'utf-8')},\n`;
+    writeFileSync(file('reservations.json'), broken);
+    for (const args of [['billing', '--ep', '1'], ['release', 'orders'], ['prune']]) {
+      const result = reserve(...args);
+      expect(result.status, args.join(' ')).toBe(2);
+      expect(result.stderr).toContain('cannot be parsed');
+    }
+    expect(readFileSync(file('reservations.json'), 'utf-8')).toBe(broken);
+  });
+
+  it('concurrent reserves get disjoint ranges and all of them are kept', async () => {
+    const script = join(ws, 'sdd/scripts/sdd-reserve.mjs');
+    await Promise.all([orders, billing, orders, billing].map((spec, n) => runAsync('node', [script, spec.specId, n < 2 ? '--comp' : '--ep', '3'], { cwd: ws })));
+    const held = readJson('reservations.json').reservations;
+    expect(held).toHaveLength(2);
+    const ranges = held.flatMap((r: { comp?: object; ep?: object }) => [r.comp, r.ep]).filter(Boolean) as { from: number; to: number }[];
+    expect(ranges).toHaveLength(4);
+    for (const kind of ['ep', 'comp']) {
+      const [a, b] = held.map((r: Record<string, { from: number; to: number }>) => r[kind]);
+      expect(a.to < b.from || b.to < a.from, kind).toBe(true);
+    }
+  });
+
+  it('treats ids still referenced by consumes as used', () => {
+    writeApi([{ id: 'EP-001', spec: orders }, { id: 'EP-003', spec: orders }]);
+    const original = readFileSync(file('components.json'), 'utf-8');
+    fs.writeJSONSync(file('components.json'), { 'apps/web': { components: [{ id: 'COMP-001', spec: orders.folder, consumes: ['EP-002'] }] } });
+    try {
+      expect(JSON.parse(reserve('billing', '--ep', '1', '--json').stdout).reserved.ep).toEqual({ from: 4, to: 4 });
+    } finally {
+      writeFileSync(file('components.json'), original);
+    }
+  });
+
+  it('keeps libs/x apart from apps/x', () => {
+    reserve('orders', '--ep', '2', '--app', 'libs/demo-api');
+    expect(JSON.parse(reserve('billing', '--ep', '1', '--json').stdout).reserved.ep).toEqual({ from: 1, to: 1 });
+  });
+
+  it('takes the migration prefix from the migration folders of the app only', () => {
+    mkdirSync(join(ws, 'apps/worker/migrations'), { recursive: true });
+    mkdirSync(join(ws, 'apps/worker/docs/migrations'), { recursive: true });
+    mkdirSync(join(ws, 'apps/demo-api/prisma/migrations/20240101120000_init'), { recursive: true });
+    mkdirSync(join(ws, 'apps/flyway/src/main/resources/db/migration'), { recursive: true });
+    writeFileSync(join(ws, 'apps/worker/migrations/001_a.sql'), '');
+    writeFileSync(join(ws, 'apps/worker/migrations/2023-notes.md'), '');
+    writeFileSync(join(ws, 'apps/worker/docs/migrations/2024-guide.sql'), '');
+    writeFileSync(join(ws, 'apps/flyway/src/main/resources/db/migration/V1__init.sql'), '');
+    writeFileSync(join(ws, 'apps/flyway/src/main/resources/db/migration/V2__orders.sql'), '');
+    try {
+      expect(JSON.parse(reserve('orders', '--migration', '--app', 'apps/worker', '--json').stdout).reserved.migration).toBe('002');
+      expect(JSON.parse(reserve('billing', '--migration', '--app', 'flyway', '--json').stdout).reserved.migration).toBe('3');
+    } finally {
+      for (const app of ['worker', 'flyway']) rmSync(join(ws, 'apps', app), { recursive: true, force: true });
+      rmSync(join(ws, 'apps/demo-api/prisma'), { recursive: true, force: true });
+    }
+  });
+
+  it('preserves the indentation and line endings of reservations.json', () => {
+    writeFileSync(file('reservations.json'), JSON.stringify({ policy: 'warn', reservations: [] }, null, 4).replace(/\n/g, '\r\n') + '\r\n');
+    expect(reserve('orders', '--ep', '1').status).toBe(0);
+    const text = readFileSync(file('reservations.json'), 'utf-8');
+    expect(text).toContain('\r\n    "reservations": [');
+    expect(text.replace(/\r\n/g, '')).not.toContain('\n');
+  });
+
+  it('never reads an option value as another option', () => {
+    const result = reserve('orders', '--app', '--json', '--ep', '1');
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('invalid app-key "--json"');
   });
 
   it('two specs never receive the same ids and the second one starts after the first', () => {
@@ -191,21 +285,21 @@ describe.skipIf(process.platform === 'win32')('sdd-reserve.mjs (integration)', (
       expect(result.output).not.toContain('reservations.json');
     });
 
-    it('warns about ids used outside the own reservation or inside another one', () => {
+    it('warns about ids inside another open spec reservation, not about ids the spec used outside its own', () => {
       reserve('orders', '--ep', '3');
       writeApi([{ id: 'EP-001', spec: billing }, { id: 'EP-009', spec: orders }]);
       const result = validate();
       expect(result.status, result.output).toBe(0);
       expect(result.output).toContain('reservations.json');
       expect(result.output).toContain(`reserved for ${orders.specId}`);
-      expect(result.output).toContain('outside');
+      expect(result.output).not.toContain('EP-009');
     });
 
     it('fails with policy "error"', () => {
       reserve('orders', '--ep', '3');
       const doc = readJson('reservations.json');
       fs.writeJSONSync(file('reservations.json'), { ...doc, policy: 'error' }, { spaces: 2 });
-      writeApi([{ id: 'EP-009', spec: orders }]);
+      writeApi([{ id: 'EP-002', spec: billing }]);
       const result = validate();
       expect(result.status).not.toBe(0);
       expect(result.output).toContain('reservations.json');
@@ -262,6 +356,27 @@ describe.skipIf(process.platform === 'win32')('sdd-reserve.mjs (integration)', (
       expect(out.reserved.ep).toEqual({ from: 4, to: 5 });
       expect(out.reserved.migration).toBe('0051');
       expect(existsSync(join(linked, 'sdd/reservations.json'))).toBe(true);
+    });
+
+    it('finds the kit at the same relative path in every worktree when it lives in a subfolder', () => {
+      const mono = join(parent, 'mono');
+      const kit = join(mono, 'tools-kit');
+      fs.copySync(join(ws, 'sdd'), join(kit, 'sdd'));
+      rmSync(join(kit, 'sdd/reservations.json'), { force: true });
+      git(mono, 'init', '-q');
+      git(mono, 'config', 'user.email', 't@t.t');
+      git(mono, 'config', 'user.name', 't');
+      git(mono, 'add', '-A');
+      git(mono, 'commit', '-q', '-m', 'base');
+      const monoLinked = join(parent, 'mono-linked');
+      git(mono, 'worktree', 'add', '-q', '-b', 'other', monoLinked);
+      fs.writeJSONSync(join(monoLinked, 'tools-kit/sdd/reservations.json'), {
+        policy: 'warn',
+        reservations: [{ spec: billing.specId, app: 'apps/demo-api', created_at: '2026-12-01', ep: { from: 1, to: 2 } }],
+      });
+      const result = run('sdd-reserve.mjs', ['orders', '--ep', '1', '--json'], kit);
+      expect(result.status, result.output).toBe(0);
+      expect(JSON.parse(result.stdout).reserved.ep).toEqual({ from: 3, to: 3 });
     });
 
     it('ignores unreadable registries of a sibling worktree', () => {

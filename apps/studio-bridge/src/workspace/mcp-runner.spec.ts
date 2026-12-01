@@ -1,4 +1,4 @@
-import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -80,14 +80,28 @@ describe('createMcpRunner', () => {
   });
 });
 
+const FAKE_CLAUDE = '#!/bin/sh\necho "$@" >> "$FAKE_CLAUDE_LOG"\nif [ "$1" = "--version" ]; then exit 0; fi\necho "No MCP server found with name: sdd" >&2\nexit 1\n';
+const FAKE_CLAUDE_CMD = '@echo off\r\necho %* >> "%FAKE_CLAUDE_LOG%"\r\nif "%1"=="--version" exit /b 0\r\nexit /b 1\r\n';
+
 describe('against the real kit', () => {
   let root: string;
   let home: string;
-  const previous = { harness: process.env.SDD_HARNESS_HOME, user: process.env.SDD_USER_HOME };
+  const previous = {
+    harness: process.env.SDD_HARNESS_HOME,
+    user: process.env.SDD_USER_HOME,
+    path: process.env.PATH,
+    log: process.env.FAKE_CLAUDE_LOG,
+  };
 
   beforeEach(async () => {
     root = await mkdtemp(path.join(os.tmpdir(), 'mcp-runner-'));
     home = await mkdtemp(path.join(os.tmpdir(), 'mcp-home-'));
+    const bin = path.join(home, 'bin');
+    await mkdir(bin, { recursive: true });
+    await writeFile(path.join(bin, 'claude'), FAKE_CLAUDE, { mode: 0o755 });
+    await writeFile(path.join(bin, 'claude.cmd'), FAKE_CLAUDE_CMD);
+    process.env.PATH = `${bin}${path.delimiter}${previous.path ?? ''}`;
+    process.env.FAKE_CLAUDE_LOG = path.join(home, 'claude.log');
     process.env.SDD_HARNESS_HOME = path.join(home, 'harness');
     process.env.SDD_USER_HOME = path.join(home, 'user');
     await mkdir(path.join(root, 'sdd'), { recursive: true });
@@ -99,7 +113,13 @@ describe('against the real kit', () => {
   });
 
   afterEach(async () => {
-    for (const [key, value] of [['SDD_HARNESS_HOME', previous.harness], ['SDD_USER_HOME', previous.user]] as const) {
+    const restored = [
+      ['SDD_HARNESS_HOME', previous.harness],
+      ['SDD_USER_HOME', previous.user],
+      ['PATH', previous.path],
+      ['FAKE_CLAUDE_LOG', previous.log],
+    ] as const;
+    for (const [key, value] of restored) {
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
@@ -113,6 +133,7 @@ describe('against the real kit', () => {
     expect(status.enabled).toBe(true);
     expect(status.project.some((row) => row.file === '.mcp.json' && row.state === 'registered')).toBe(true);
     expect(status.machine).toMatchObject({ decision: null, installed: false });
+    expect(await readFile(path.join(home, 'claude.log'), 'utf8')).toContain('mcp get sdd');
   });
 
   it('switches off and records the declined decision in the temporary home', async () => {

@@ -7,7 +7,9 @@ type Range = { from: number; to: number };
 type Lib = {
   formatId(kind: string, number: number): string;
   numberOfId(kind: string, id: string): number | null;
-  usedNumbers(doc: Json, kind: string, app: string): Set<number>;
+  usedNumbers(doc: Json, kind: string, app: string, exceptSpec?: string | null): Set<number>;
+  consumedNumbers(docs: Json[], kind: string): Set<number>;
+  widenRange(held: Range, count: number, taken: Set<number>, max?: number): { range: Range; added: Range } | null;
   reservedNumbers(reservations: Json[], kind: string, app: string): Set<number>;
   firstFreeRange(taken: Set<number>, count: number, max?: number): Range | null;
   describeRange(kind: string, range: Range): string;
@@ -40,11 +42,21 @@ describe('ids per app', () => {
     expect(lib.numberOfId('ep', 'COMP-001')).toBeNull();
   });
 
-  it('matches app-keys with or without the apps/ and libs/ prefix', () => {
+  it('matches a bare app-key with apps/<key> only: libs/x and apps/x are different apps', () => {
     expect(lib.appName('apps/demo-api')).toBe('demo-api');
     expect(lib.sameApp('apps/demo-api', 'demo-api')).toBe(true);
-    expect(lib.sameApp('libs/shared', 'apps/shared')).toBe(true);
+    expect(lib.sameApp('libs/shared', 'apps/shared')).toBe(false);
+    expect(lib.sameApp('shared', 'libs/shared')).toBe(false);
+    expect(lib.sameApp('libs/shared', 'libs/shared')).toBe(true);
     expect(lib.sameApp('demo-api', 'other-api')).toBe(false);
+  });
+
+  it('can leave out the ids of one spec and collects the ids referenced by consumes in every registry', () => {
+    const api = { 'apps/demo-api': { endpoints: [{ id: 'EP-001', spec: 'sdd/specs/spec-a-001-x' }, { id: 'EP-002', spec: 'sdd/specs/spec-b-002-y' }] } };
+    expect([...lib.usedNumbers(api, 'ep', 'demo-api', 'spec-a-001-x')]).toEqual([2]);
+    const components = { web: { components: [{ id: 'COMP-001', consumes: ['EP-002', 'EP-007'] }, { id: 'COMP-002' }] }, $schema: 'x' };
+    expect([...lib.consumedNumbers([api, components, null], 'ep')].sort((a, b) => a - b)).toEqual([2, 7]);
+    expect([...lib.consumedNumbers([components], 'comp')]).toEqual([]);
   });
 
   it('collects used numbers only for the app asked, ignoring metadata keys', () => {
@@ -96,10 +108,26 @@ describe('firstFreeRange', () => {
   });
 });
 
+describe('widenRange', () => {
+  it('grows a held range right after it, else right before it, else gives up', () => {
+    expect(lib.widenRange(range(3, 4), 2, taken(1, 2))).toEqual({ range: range(3, 6), added: range(5, 6) });
+    expect(lib.widenRange(range(3, 4), 2, taken(5))).toEqual({ range: range(1, 4), added: range(1, 2) });
+    expect(lib.widenRange(range(3, 4), 2, taken(2, 6))).toBeNull();
+    expect(lib.widenRange(range(9998, 9999), 1, taken(9997))).toBeNull();
+    expect(lib.widenRange(range(3, 4), 0, taken())).toBeNull();
+  });
+});
+
 describe('migration prefixes', () => {
-  it('reads the leading digits of a file or folder name', () => {
+  it('reads the leading digits of a file or folder name, Flyway versions included, and skips docs', () => {
     expect(lib.migrationPrefixOf('0042_add_orders.sql')).toBe('0042');
     expect(lib.migrationPrefixOf('20240101120000_init')).toBe('20240101120000');
+    expect(lib.migrationPrefixOf('V7__orders.sql')).toBe('7');
+    expect(lib.migrationPrefixOf('V12_1__fix.sql')).toBe('12');
+    expect(lib.migrationPrefixOf('R__views.sql')).toBeNull();
+    expect(lib.migrationPrefixOf('2023-guide.md')).toBeNull();
+    expect(lib.migrationPrefixOf('2023.txt')).toBeNull();
+    expect(lib.migrationPrefixOf('.gitkeep')).toBeNull();
     expect(lib.migrationPrefixOf('README.md')).toBeNull();
   });
 
@@ -147,13 +175,14 @@ describe('reservations and the validator rule', () => {
     expect(second).toEqual([{ spec: 'spec-a-001-orders', app: 'apps/demo-api', created_at: '2026-12-01', ep: range(1, 2), comp: range(1, 1) }]);
   });
 
-  it('accepts ids inside the own reservation and flags the ones outside or inside another open spec', () => {
+  it('accepts ids inside the own reservation and the ones the spec held before reserving, flags the ones inside another open spec', () => {
     const ok = lib.usageProblems({ reservations, statusBySpec, specByFolder, items: [item('EP-001', 'spec-a-001-orders'), item('EP-005', 'spec-b-002-billing')] });
     expect(ok).toEqual([]);
-    const outside = lib.usageProblems({ reservations, statusBySpec, specByFolder, items: [item('EP-010', 'spec-a-001-orders')] });
-    expect(outside).toHaveLength(1);
-    expect(outside[0].spec).toBe('spec-a-001-orders');
-    expect(outside[0].problems[0]).toContain('outside');
+    const owned = lib.usageProblems({ reservations, statusBySpec, specByFolder, items: [item('EP-010', 'spec-a-001-orders')] });
+    expect(owned).toEqual([]);
+    const foreign = lib.usageProblems({ reservations, statusBySpec, specByFolder, items: [item('EP-004', 'spec-a-001-orders')] });
+    expect(foreign[0].spec).toBe('spec-a-001-orders');
+    expect(foreign[0].problems[0]).toContain('reserved for spec-b-002-billing');
   });
 
   it('flags a spec without reservation that uses an id reserved for another open spec', () => {
@@ -173,7 +202,7 @@ describe('reservations and the validator rule', () => {
   });
 
   it('groups the problems of one spec in a single entry', () => {
-    const found = lib.usageProblems({ reservations, statusBySpec, specByFolder, items: [item('EP-010', 'spec-a-001-orders'), item('EP-011', 'spec-a-001-orders')] });
+    const found = lib.usageProblems({ reservations, statusBySpec, specByFolder, items: [item('EP-004', 'spec-a-001-orders'), item('EP-005', 'spec-a-001-orders')] });
     expect(found).toHaveLength(1);
     expect(found[0].problems).toHaveLength(2);
   });
@@ -188,6 +217,11 @@ describe('reservations and the validator rule', () => {
     expect(problems).toHaveLength(2);
     expect(problems.join('\n')).toContain('migration prefix 0043');
     expect(lib.closedReservations(overlapping, statusBySpec).map((r) => r.spec)).toEqual(['spec-c-003-old']);
+    const otherApps = [
+      { spec: 'spec-a-001-orders', app: 'apps/demo-api', created_at: '2026-12-01', migration: '001' },
+      { spec: 'spec-b-002-billing', app: 'apps/worker', created_at: '2026-12-01', migration: '001' },
+    ];
+    expect(lib.overlapProblems(otherApps, statusBySpec)).toEqual([]);
     expect(lib.closedReservations([{ spec: 'spec-ghost-009-x' }], statusBySpec)).toHaveLength(1);
   });
 });

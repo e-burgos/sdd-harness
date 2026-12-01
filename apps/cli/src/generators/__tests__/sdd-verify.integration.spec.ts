@@ -27,11 +27,16 @@ describe.skipIf(process.platform === 'win32')('sdd-verify.mjs (integration)', ()
 
   const git = (...args: string[]) => execFileSync('git', ['-C', ws, ...args], { encoding: 'utf-8' });
 
+  const inheritedEnv = () => {
+    const { SDD_MAX_WORKERS: _workers, NX_PARALLEL: _parallel, ...rest } = process.env;
+    return rest;
+  };
+
   const runVerify = (args: string[], env: Record<string, string> = {}) => {
     const run = spawnSync('node', [resolve(ws, 'sdd/scripts/sdd-verify.mjs'), ...args], {
       encoding: 'utf-8',
       cwd: ws,
-      env: { ...process.env, SDD_VERIFY_LOCK_DIR: lockDir, ...env },
+      env: { ...inheritedEnv(), SDD_VERIFY_LOCK_DIR: lockDir, ...env },
     });
     return { status: run.status, output: `${run.stdout ?? ''}${run.stderr ?? ''}`, stdout: run.stdout ?? '' };
   };
@@ -270,6 +275,7 @@ describe.skipIf(process.platform === 'win32')('sdd-verify.mjs (integration)', ()
     await writeConfig({ full: [trapper], full_exclusive: true });
     const lockFile = join(lockDir, 'verify-full.lock');
     const { pid, elapsed } = await sigtermAndMeasure(['demo-api', 'full'], pidFile);
+    for (let attempts = 0; attempts < 100 && alive(pid); attempts++) await new Promise((r) => setTimeout(r, 50));
     expect(alive(pid)).toBe(false);
     expect(elapsed).toBeGreaterThanOrEqual(4000);
     expect(elapsed).toBeLessThan(9000);
@@ -453,6 +459,15 @@ describe.skipIf(process.platform === 'win32')('sdd-verify.mjs (integration)', ()
       const seeded = await fs.readJSON(resolve(pkgWs, 'sdd/verify.json'));
       expect(seeded['apps/demo-api'].quick).toEqual(['pnpm --filter @n/demo-api run lint', 'pnpm --filter @n/demo-api run test']);
       expect(seeded['apps/demo-api'].full).toContain('pnpm --filter @n/demo-api run build');
+      await fs.ensureDir(join(pkgWs, 'apps/web'));
+      await fs.writeJSON(join(pkgWs, 'apps/web/package.json'), { name: '@n/web', scripts: { test: 'vitest run' } });
+      const globalFile = resolve(pkgWs, 'sdd/global.json');
+      const globalDoc = await fs.readJSON(globalFile);
+      globalDoc.monorepo.apps = { ...globalDoc.monorepo.apps, web: 'apps/web — web' };
+      await fs.writeJSON(globalFile, globalDoc);
+      spawnSync('node', [resolve(pkgWs, 'sdd/scripts/sdd-verify.mjs'), '--init'], { encoding: 'utf-8', cwd: pkgWs });
+      const withRunner = await fs.readJSON(resolve(pkgWs, 'sdd/verify.json'));
+      expect(withRunner['apps/web'].quick).toEqual(['pnpm --filter @n/web run test --maxWorkers={max_workers}']);
     } finally {
       rmSync(pkgWs, { recursive: true, force: true });
     }
@@ -539,6 +554,45 @@ describe.skipIf(process.platform === 'win32')('sdd-verify.mjs (integration)', ()
     it('does not warn when every command is limited', async () => {
       await writeConfig({ quick: ['node -e "0" {max_workers}'] });
       expect(runVerify(['demo-api', 'quick', '--maxWorkers=2']).output).not.toContain('not applied');
+    });
+
+    it('reads SDD_MAX_WORKERS after the flag and notes an invalid one', async () => {
+      await setConfigured(5);
+      await writeConfig({ quick: [checkEnv(3)] });
+      const fromEnv = runVerify(['demo-api', 'quick'], { SDD_MAX_WORKERS: '3' });
+      expect(fromEnv.status).toBe(0);
+      expect(fromEnv.output).toContain('max workers: 3 (SDD_MAX_WORKERS)');
+      await writeConfig({ quick: [checkEnv(5)] });
+      const invalid = runVerify(['demo-api', 'quick'], { SDD_MAX_WORKERS: 'many' });
+      expect(invalid.status).toBe(0);
+      expect(invalid.output).toContain('max workers: 5 (global.json)');
+      expect(invalid.output).toContain('SDD_MAX_WORKERS="many" ignored');
+    });
+
+    it('keeps a smaller NX_PARALLEL the dev already set', async () => {
+      await writeConfig({ quick: [`node -e "process.exit(process.env.NX_PARALLEL==='1'&&process.env.SDD_MAX_WORKERS==='4'?0:9)"`] });
+      expect(runVerify(['demo-api', 'quick', '--maxWorkers=4'], { NX_PARALLEL: '1' }).status).toBe(0);
+    });
+
+    it('runs a piped command untouched and lists it as not limited', async () => {
+      await writeConfig({ quick: ['node -e "0" | cat'] });
+      const run = runVerify(['demo-api', 'quick', '--maxWorkers=2', '--json']);
+      expect(run.status).toBe(0);
+      expect((JSON.parse(run.stdout) as VerifyResult).commands[0].command).toBe('node -e "0" | cat');
+    });
+
+    it('--reuse matches a result taken with another cap and records the declared command', async () => {
+      const fakeRunner = join(parent, 'bin');
+      await fs.ensureDir(fakeRunner);
+      writeFileSync(join(fakeRunner, 'vitest'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+      const withRunner = { PATH: `${fakeRunner}:${process.env['PATH']}` };
+      await writeConfig({ full: ['vitest run'] });
+      expect(runVerify(['demo-api', 'full', '--unit', 'B-01', '--maxWorkers=8'], withRunner).status).toBe(0);
+      const stored = JSON.parse(readFileSync(resultPath('B-01-full.json'), 'utf-8'));
+      expect(stored.commands[0]).toMatchObject({ command: 'vitest run --maxWorkers=8', declared: 'vitest run' });
+      const reused = runVerify(['demo-api', 'full', '--reuse', '--maxWorkers=2'], withRunner);
+      expect(reused.status).toBe(0);
+      expect(reused.output).toContain('reused');
     });
 
     it('rejects an invalid cap with exit 2', async () => {

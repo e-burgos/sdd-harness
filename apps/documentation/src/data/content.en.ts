@@ -873,6 +873,11 @@ export const UI = {
         command: null as string | null,
       },
       {
+        title: 'Kit › MCP sdd',
+        body: 'The Kit › MCP sdd view shows the state of the kit MCP server: whether it is registered in this project (Claude Code, VS Code and Gemini) with a switch to turn it on or off, whether the server answers with its version and tool count, and this machine\'s install (decision, version, known projects and registration per user-level agent). From there you register, repair or install on the machine; with no connection to the bridge it shows the last values read and disables the actions. Studio\'s agents use this same MCP.',
+        command: null as string | null,
+      },
+      {
         title: 'Security',
         body: 'The port is local-only (127.0.0.1) and every start generates a fresh token. Actions ask for your approval according to the thread\'s permission mode (in "accept edits" mode edits are auto-accepted), and code edits always pass the kit\'s SPEC GATE. The web app never sees credentials.',
         command: null as string | null,

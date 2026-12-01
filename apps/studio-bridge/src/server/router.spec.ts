@@ -748,6 +748,33 @@ describe('kit parallel commands', () => {
     await expect(h.handle(cmd({ cmd: 'kit.fix.open', spec: null, title: 'T', type: 'FIX', severity: 'low' }))).rejects.toMatchObject({ message: 'sdd-fix failed (-1)' });
   });
 
+  it('never overlaps two kit writes on the same repository; reads stay concurrent', async () => {
+    const log: string[] = [];
+    let running = 0;
+    let peak = 0;
+    const slow = <T,>(name: string, value: T) => async () => {
+      running++;
+      peak = Math.max(peak, running);
+      log.push(`start ${name}`);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      log.push(`end ${name}`);
+      running--;
+      return value;
+    };
+    const parallel = { ...fakeParallel([]), openFix: slow('openFix', fix), reserve: slow('reserve', reservations), listReservations: slow('list', reservations) };
+    const h = await handlers(undefined, undefined, { parallel });
+    await Promise.all([
+      h.handle(cmd({ cmd: 'kit.fix.open', spec: null, title: 'A', type: 'FIX', severity: 'low' })),
+      h.handle(cmd({ cmd: 'kit.fix.open', spec: null, title: 'B', type: 'FIX', severity: 'low' })),
+      h.handle(cmd({ cmd: 'kit.reservations.reserve', spec, ep: 1 })),
+    ]);
+    expect(peak).toBe(1);
+    expect(log).toEqual(['start openFix', 'end openFix', 'start openFix', 'end openFix', 'start reserve', 'end reserve']);
+    peak = 0;
+    await Promise.all([h.handle(cmd({ cmd: 'kit.reservations.list' })), h.handle(cmd({ cmd: 'kit.reservations.list' }))]);
+    expect(peak).toBe(2);
+  });
+
   it('announces kit-parallel in the welcome features', async () => {
     expect((await handlers()).welcome().features).toContain('kit-parallel');
   });
