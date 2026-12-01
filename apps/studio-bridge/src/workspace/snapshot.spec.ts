@@ -382,6 +382,16 @@ describe('kit execution data', () => {
     expect(WorkspaceSnapshot.safeParse(snapshot).success).toBe(true);
   });
 
+  it('reads verify.max_workers from global.json and falls back to null when absent or invalid', async () => {
+    const globalPath = path.join(root, 'sdd/global.json');
+    const global = JSON.parse(await readFile(globalPath, 'utf8'));
+    expect((await loadWorkspaceSnapshot(root)).snapshot.verifyMaxWorkers).toBeNull();
+    await writeFile(globalPath, JSON.stringify({ ...global, verify: { max_workers: 3 } }));
+    expect((await loadWorkspaceSnapshot(root)).snapshot.verifyMaxWorkers).toBe(3);
+    await writeFile(globalPath, JSON.stringify({ ...global, verify: { max_workers: 0 } }));
+    expect((await loadWorkspaceSnapshot(root)).snapshot.verifyMaxWorkers).toBeNull();
+  });
+
   it('reports a verify result change in the cycle and a config change in the kit area', async () => {
     const prev = mergeSnapshot(null, await loadWorkspaceSnapshot(root));
     await writeFile(path.join(root, 'sdd/verify.json'), JSON.stringify({ 'apps/api': { quick: ['c'] } }));

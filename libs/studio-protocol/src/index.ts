@@ -11,3 +11,4 @@ export * from './codec';
 export * from './wizard';
 export * from './github';
 export * from './claude-tools';
+export * from './parallel';

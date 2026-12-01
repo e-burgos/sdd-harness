@@ -2,6 +2,7 @@ import { shellEs } from './modules/shell';
 import { homeEs } from './modules/home';
 import { specsEs } from './modules/specs';
 import { fixesEs } from './modules/fixes';
+import { parallelEs } from './modules/parallel';
 import { agentsEs } from './modules/agents';
 import { activityEs } from './modules/activity';
 import { mapEs } from './modules/map';
@@ -20,6 +21,7 @@ export const es = {
   ...homeEs,
   ...specsEs,
   ...fixesEs,
+  ...parallelEs,
   ...agentsEs,
   ...activityEs,
   ...mapEs,

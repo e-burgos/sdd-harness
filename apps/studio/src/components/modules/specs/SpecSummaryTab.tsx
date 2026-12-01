@@ -5,6 +5,7 @@ import { useT } from '@/lib/i18n/i18n';
 import { useNav } from '@/lib/nav/use-nav';
 import { useStudio } from '../../BridgeProvider';
 import { Chip } from '../../workspace/NavParts';
+import { SpecReservations } from './SpecReservations';
 import { Item, Muted, Section, StatusBadge, shortCycleLabel } from './SpecParts';
 import { fixesOfSpec, effectiveCycle } from './specs-model';
 import { currentCycleOf, cyclesOf } from '@/lib/sdd-status';
@@ -91,6 +92,8 @@ export function SpecSummaryTab({ spec }: { spec: SpecSummary }) {
       <Section title={t('specs.summary.subproject')}>
         {subproject.length === 0 ? <Muted>{t('specs.summary.noSubproject')}</Muted> : <p className="text-copy text-ink-100">{subproject.join(' · ')}</p>}
       </Section>
+
+      <SpecReservations spec={spec.id} />
 
       <Section title={t('specs.summary.fixes')} count={fixes.length}>
         {fixes.length === 0 ? (

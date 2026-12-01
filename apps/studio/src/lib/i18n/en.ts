@@ -3,6 +3,7 @@ import { shellEn } from './modules/shell';
 import { homeEn } from './modules/home';
 import { specsEn } from './modules/specs';
 import { fixesEn } from './modules/fixes';
+import { parallelEn } from './modules/parallel';
 import { agentsEn } from './modules/agents';
 import { activityEn } from './modules/activity';
 import { mapEn } from './modules/map';
@@ -21,6 +22,7 @@ export const en = {
   ...homeEn,
   ...specsEn,
   ...fixesEn,
+  ...parallelEn,
   ...agentsEn,
   ...activityEn,
   ...mapEn,

@@ -605,6 +605,22 @@
           "tasks_done": 4
         }
       }
+    },
+    "spec-e-burgos-034-studio-parallel-kit": {
+      "cycles": {
+        "cycle-01": {
+          "file": "sdd/specs/spec-e-burgos-034-studio-parallel-kit/cycles/cycle-01/tasks.json",
+          "module": "studio-parallel-kit",
+          "apps": [
+            "libs/studio-protocol",
+            "apps/studio-bridge",
+            "apps/studio"
+          ],
+          "status": "completed",
+          "tasks_total": 4,
+          "tasks_done": 4
+        }
+      }
     }
   }
 }

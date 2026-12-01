@@ -513,6 +513,22 @@
       "created_at": "2026-12-01",
       "completed_at": "2026-12-01",
       "depends_on": []
+    },
+    {
+      "id": "spec-e-burgos-034-studio-parallel-kit",
+      "author": "e-burgos",
+      "slug": "studio-parallel-kit",
+      "folder": "sdd/specs/spec-e-burgos-034-studio-parallel-kit",
+      "file": "sdd/specs/spec-e-burgos-034-studio-parallel-kit/spec-e-burgos-034-studio-parallel-kit.spec.md",
+      "module": "studio-parallel-kit",
+      "app": "apps/studio",
+      "status": "completed",
+      "title": "Studio usa las mejoras del kit para specs en paralelo",
+      "created_at": "2026-12-01",
+      "completed_at": "2026-12-01",
+      "depends_on": [
+        "spec-e-burgos-033-parallel-merge-reservations"
+      ]
     }
   ]
 }

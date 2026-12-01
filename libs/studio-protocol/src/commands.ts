@@ -5,6 +5,7 @@ import { ClaudeToolsConfig, ClaudeToolsRevision, ClaudeToolsScope } from './clau
 import { GithubConnectRequest } from './github';
 import { KitIntegrationId, ToolsChange } from './kit';
 import { FILE_SEARCH_MAX, MAX_ATTACHMENTS } from './limits';
+import { hasSingleUsageForm, KitFixCloseFields, KitFixOpenRequest, usageFormRequired, KitReleaseRequest, KitReserveRequest, VERIFY_MAX_WORKERS_LIMIT } from './parallel';
 import { ToolsRevision, VerifyLevel } from './snapshot';
 import { AbsPathInput, ConfigDraft, GenerationId } from './wizard';
 
@@ -77,9 +78,20 @@ export const ClientCommand = z.discriminatedUnion('cmd', [
     spec: SafeArg.optional(),
     cycle: z.string().regex(/^cycle-\d{2}$/).optional(),
     unit: z.string().regex(/^(TASK-\d{3,}|B-\d{2})$/).optional(),
+    maxWorkers: z.number().int().min(1).max(VERIFY_MAX_WORKERS_LIMIT).optional(),
   }),
   z.object({ ...cmd('kit.pack.stats'), spec: z.string().regex(/^spec-[a-z0-9-]{1,120}$/), cycle: z.string().regex(/^cycle-\d{2}$/) }),
   z.object({ ...cmd('kit.gate.check'), spec: z.string().min(1).max(160).regex(/^[a-z0-9-]+$/), cycle: z.string().regex(/^cycle-\d{2}$/).optional() }),
+  z.object({ ...cmd('kit.fix.open'), ...KitFixOpenRequest.shape }),
+  z.object({ ...cmd('kit.fix.close'), ...KitFixCloseFields.shape }).refine(hasSingleUsageForm, usageFormRequired),
+  z.object({ ...cmd('kit.reservations.list') }),
+  z.object({ ...cmd('kit.reservations.reserve'), ...KitReserveRequest.shape }),
+  z.object({ ...cmd('kit.reservations.release'), ...KitReleaseRequest.shape }),
+  z.object({ ...cmd('kit.reservations.prune') }),
+  z.object({ ...cmd('kit.mergeDrivers.status') }),
+  z.object({ ...cmd('kit.mergeDrivers.install') }),
+  z.object({ ...cmd('kit.format.check') }),
+  z.object({ ...cmd('kit.format.apply') }),
   z.object({ ...cmd('claude.tools.get') }),
   z.object({
     ...cmd('claude.tools.set'),

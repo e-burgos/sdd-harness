@@ -1,6 +1,6 @@
 # Context prompt — apps/studio-bridge
 
-> Última actualización: consolida los fragmentos de spec-e-burgos-026, 027, 029, 030, 031 y 032 cycle-01 | Fecha: 2026-11-20
+> Última actualización: consolida spec-e-burgos-026…032 y 034 cycle-01 y FIX-e-burgos-016…019 | Fecha: 2026-12-01
 
 > Entry point para agentes y desarrolladores trabajando en `@e-burgos/sdd-studio`.
 > Leer este documento antes de tocar el motor de agentes, el WebSocket o la validación del SPEC GATE.
@@ -28,7 +28,10 @@ Es el daemon/puente que corre localmente en la máquina del usuario (`sdd-studio
 - **Servidor y WebSocket:** `src/server/ws-server.ts` y `src/server/router.ts`.
 - **Observador del workspace:** `src/workspace/watcher.ts`, `snapshot.ts`, `sessions-feed.ts`, `file-index.ts` (menú `@`), `catalog.ts` (agentes, skills, prompts), `kit-index.ts`, `kit-tools.ts`, `kit-integrations.ts` (opera `sdd-tucu.mjs` y `sdd-video.mjs` del workspace; sin el script → `unavailable`), `rtk-gain.ts` y `profile.ts`.
 - **Herramientas de Claude y navegador:** `src/workspace/claude-tools.ts` (config global `~/.sdd-studio/claude-tools.json` con override por proyecto), `claude-inventory.ts`, `studio-chrome.ts` (Chrome propio, perfil `~/.sdd-studio/chrome-profile`), `chrome-status.ts` (`GET /json/version`) y `claude-mcp.ts` (`claude mcp login`).
-- **Ejecución del kit:** `src/workspace/verify-lease.ts` y `kit.verify.run` (`CommandRunner.verify`, uno a la vez).
+- **Ejecución del kit:** `src/workspace/verify-lease.ts` y `kit.verify.run` (`CommandRunner.verify`, uno a la vez; pasa `--maxWorkers`, el snapshot expone `verifyMaxWorkers` de `global.json → verify.max_workers`). Paquetes de contexto: `pack-context.ts` pasa `--app` en ciclos multi-app (app del primer bloque con tasks pendientes) y `kit.pack.stats` (`pack-runner.ts`) une las stats por app.
+- **Specs en paralelo:** `src/workspace/script-runner.ts` (scripts del kit con `execFile`, sin shell, 60 s, exit 2 ⇒ `bad-request`) y `parallel-runner.ts` (`kit.fix.*`, `kit.reservations.*`, `kit.mergeDrivers.*`, `kit.format.*` sobre el `--json` de `sdd-fix`, `sdd-reserve`, `sdd-merge`, `sdd-format`); cada escritura refresca el watcher.
+- **Chrome:** `claude.browser.check` sirve `chromeStatus.current()` salvo `force: true` (el sondeo de arranque es el único chequeo); `ClaudeAgentSdkEngine.startTurn` espera hasta 5 s (`STUDIO_CHROME_READY_TIMEOUT_MS`) a `ensureStudioChrome()` antes del primer prompt.
+- **Watcher:** el rescan periódico del catálogo `.claude` (`CATALOG_RESCAN_MS`) es el respaldo cuando chokidar no emite el `rename` de un directorio; `watcher.spec.ts` lo prueba sin `retry`.
 
 ## Comandos para desarrollo y verificación
 

@@ -30,6 +30,10 @@ export interface LoadResult {
 }
 
 const str = (v: unknown, fallback = ''): string => (typeof v === 'string' ? v : fallback);
+const verifyMaxWorkersOf = (global: Json | null): number | null => {
+  const value = global?.verify?.max_workers;
+  return Number.isInteger(value) && value >= 1 && value <= 64 ? value : null;
+};
 const strOrNull = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 
@@ -270,13 +274,14 @@ export async function loadWorkspaceSnapshot(root: string): Promise<LoadResult> {
     tools: toolsState,
     verifyConfig: await readVerifyConfig(root),
     verifyLease: await readVerifyLease(root),
+    verifyMaxWorkers: verifyMaxWorkersOf(global),
     stale: [],
   };
   return { snapshot, failed, missing };
 }
 
 const AREA_FIELDS: Record<Area, (keyof WorkspaceSnapshot)[]> = {
-  global: ['project', 'profile'],
+  global: ['project', 'profile', 'verifyMaxWorkers'],
   specs: ['specs', 'cycles'],
   fixes: ['fixes'],
   agents: ['agents', 'skills'],

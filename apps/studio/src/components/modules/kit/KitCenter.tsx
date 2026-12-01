@@ -5,6 +5,7 @@ import { useT } from '@/lib/i18n/i18n';
 import { useNav } from '@/lib/nav/use-nav';
 import { KitCapabilitiesView } from './KitCapabilitiesView';
 import { KitHarnessView } from './KitHarnessView';
+import { KitParallelView } from './KitParallelView';
 import { KitToolsView } from './KitToolsView';
 import { CenterFrame, EntryBrowser, FileViewer, IndexGate, fileLabel } from './KitParts';
 import { useKitIndex } from './KitProvider';
@@ -110,6 +111,8 @@ export function KitCenter() {
       return <KitCapabilitiesView which={view.which} />;
     case 'tools':
       return <KitToolsView />;
+    case 'parallel':
+      return <KitParallelView />;
     case 'doc':
       return <DocumentView doc={view.doc} />;
     case 'schemas':

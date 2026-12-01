@@ -1,12 +1,13 @@
 'use client';
 
 import { Button } from '@e-burgos/tucu-ui';
-import { BookOpen, Bot, Shield, Braces, Brain, FileText, FolderTree, ListChecks, ScrollText, Sparkles, TriangleAlert, Wrench, type LucideIcon } from 'lucide-react';
+import { BookOpen, Bot, GitMerge, Shield, Braces, Brain, FileText, FolderTree, ListChecks, ScrollText, Sparkles, TriangleAlert, Wrench, type LucideIcon } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
 import { useT, type TFunction } from '@/lib/i18n/i18n';
 import { matchesQuery } from '@/lib/nav/search';
 import { useModuleQuery } from '@/lib/nav/use-module-query';
 import { useNav } from '@/lib/nav/use-nav';
+import { useBridgeFeatures } from '@/lib/use-bridge-features';
 import { useStudio } from '../../BridgeProvider';
 import { ModulePanel } from '../../shell/ModulePanel';
 import { PanelGroup } from '../../shell/PanelGroup';
@@ -43,6 +44,8 @@ export function KitPanel() {
   const selected = useNav((s) => s.selection.kit);
   const select = useNav((s) => s.select);
   const [query] = useModuleQuery('kit');
+  const { supports } = useBridgeFeatures();
+  const parallel = supports('kit-parallel');
   const entries = index?.entries ?? null;
 
   const groups = useMemo<Group[]>(() => {
@@ -61,7 +64,14 @@ export function KitPanel() {
           { view: { kind: 'capabilities', which: 'agents' }, label: t('module.kit.row.agents'), icon: Bot, meta: snapshot ? kitAgents(snapshot).length : undefined },
         ],
       },
-      { id: 'tools', title: t('module.kit.group.tools'), rows: [{ view: { kind: 'tools' }, label: t('module.kit.row.tools'), icon: Wrench, meta: toolsMeta(snapshot?.tools, t) }] },
+      {
+        id: 'tools',
+        title: t('module.kit.group.tools'),
+        rows: [
+          { view: { kind: 'tools' }, label: t('module.kit.row.tools'), icon: Wrench, meta: toolsMeta(snapshot?.tools, t) },
+          ...(parallel ? [{ view: { kind: 'parallel' } as KitView, label: t('module.kit.row.parallel'), icon: GitMerge }] : []),
+        ],
+      },
       { id: 'docs', title: t('module.kit.group.docs'), rows: docRows },
       {
         id: 'harness',
@@ -80,7 +90,7 @@ export function KitPanel() {
       },
     ];
     return all.map((group) => ({ ...group, rows: group.rows.filter((row) => matchesQuery(query, row.label, ...kitSearchTerms(row.view, snapshot, entries))) })).filter((group) => group.rows.length > 0);
-  }, [entries, lang, query, snapshot, t]);
+  }, [entries, lang, parallel, query, snapshot, t]);
 
   return (
     <ModulePanel moduleId="kit" status={snapshot === null ? 'loading' : 'ready'} hasResults={groups.length > 0}>
