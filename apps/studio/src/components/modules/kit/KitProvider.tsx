@@ -3,6 +3,7 @@
 import { BotEvent, KitIndex } from '@sdd-studio/protocol';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useBridge } from '../../BridgeProvider';
+import { KitMcpProvider } from './use-kit-mcp';
 
 export type KitIndexStatus = 'loading' | 'ready' | 'error' | 'unsupported';
 
@@ -70,7 +71,11 @@ export function KitProvider({ children }: { children: ReactNode }) {
     () => ({ status: unsupported ? 'unsupported' : index ? 'ready' : failed ? 'error' : 'loading', index, reload: load }),
     [unsupported, index, failed, load],
   );
-  return <KitIndexContext.Provider value={value}>{children}</KitIndexContext.Provider>;
+  return (
+    <KitIndexContext.Provider value={value}>
+      <KitMcpProvider>{children}</KitMcpProvider>
+    </KitIndexContext.Provider>
+  );
 }
 
 export const useKitIndex = (): KitIndexValue => useContext(KitIndexContext) ?? NOT_MOUNTED;

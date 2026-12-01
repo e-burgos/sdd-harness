@@ -3,6 +3,7 @@ import {
   query as sdkQuery,
   type HookInput,
   type HookJSONOutput,
+  type McpServerConfig,
   type Options,
   type PostToolUseFailureHookInput,
   type PostToolUseHookInput,
@@ -16,6 +17,7 @@ import { STUDIO_CHROME_URL } from '../workspace/studio-chrome';
 import { CHROME_DEVTOOLS_MCP_VERSION, CHROME_DEVTOOLS_SERVER_NAME } from './chrome-devtools';
 import { deriveInitInfo } from './claude-init';
 import { InputChannel } from './input-channel';
+import { SDD_MCP_SERVER_NAME, SDD_MCP_TOOL_PREFIX } from './sdd-mcp';
 import { toHookContext, toSdkUserMessage } from './prompt-content';
 import type { JudgeContext, ToolOutcome, ToolRunContext, ToolVerdict } from './types';
 import { SdkEventMapper, type SdkMessageLike } from './sdk-mapper';
@@ -68,6 +70,8 @@ const withTimeout = <T,>(work: Promise<T>, ms: number): Promise<T> =>
 
 export const TRACKED_TOOLS: ReadonlySet<string> = new Set(['Bash', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
 
+const isAfterTracked = (toolName: string): boolean => TRACKED_TOOLS.has(toolName) || toolName.startsWith(SDD_MCP_TOOL_PREFIX);
+
 export function buildQueryOptions(
   input: EngineTurnInput,
   h: {
@@ -80,6 +84,7 @@ export function buildQueryOptions(
     afterTool?: (hookInput: PostToolUseHookInput | PostToolUseFailureHookInput, outcome: ToolOutcome) => Promise<void>;
     env?: Record<string, string | undefined>;
     claudeTools?: ClaudeToolsConfig;
+    sddMcp?: McpServerConfig | null;
   },
 ): Options {
   const { agent, model, effort, permissionMode } = input.options;
@@ -136,7 +141,7 @@ export function buildQueryOptions(
         {
           hooks: [
             async (hookInput: HookInput) =>
-              hookInput.hook_event_name === 'PostToolUse' && TRACKED_TOOLS.has(hookInput.tool_name) ? (await after(hookInput, 'ok'), {}) : {},
+              hookInput.hook_event_name === 'PostToolUse' && isAfterTracked(hookInput.tool_name) ? (await after(hookInput, 'ok'), {}) : {},
           ],
         },
       ],
@@ -144,7 +149,7 @@ export function buildQueryOptions(
         {
           hooks: [
             async (hookInput: HookInput) =>
-              hookInput.hook_event_name === 'PostToolUseFailure' && TRACKED_TOOLS.has(hookInput.tool_name)
+              hookInput.hook_event_name === 'PostToolUseFailure' && isAfterTracked(hookInput.tool_name)
                 ? (await after(hookInput, hookInput.is_interrupt ? 'interrupted' : 'failed'), {})
                 : {},
           ],
@@ -160,6 +165,9 @@ export function buildQueryOptions(
     if (effort) options.effort = effort;
   }
   if (h.claudeTools) applyClaudeTools(options, h.claudeTools);
+  if (h.sddMcp && !(h.claudeTools?.disabledMcpServers ?? []).includes(SDD_MCP_SERVER_NAME)) {
+    options.mcpServers = { ...options.mcpServers, [SDD_MCP_SERVER_NAME]: h.sddMcp };
+  }
   if (input.resumeSessionId) options.resume = input.resumeSessionId;
   if (input.systemPrefix) {
     options.systemPrompt = {
@@ -186,6 +194,7 @@ export function applyClaudeTools(options: Options, config: ClaudeToolsConfig): v
   if (config.browser.enabled) {
     const mode = ['--browserUrl', config.browser.browserUrl ?? STUDIO_CHROME_URL];
     options.mcpServers = {
+      ...options.mcpServers,
       [CHROME_DEVTOOLS_SERVER_NAME]: {
         type: 'stdio',
         command: 'npx',
@@ -195,9 +204,20 @@ export function applyClaudeTools(options: Options, config: ClaudeToolsConfig): v
   }
 }
 
+function textOfBlocks(blocks: unknown[]): string | undefined {
+  const texts = blocks.flatMap((block) => {
+    const text = (block as { type?: unknown; text?: unknown } | null)?.text;
+    return typeof text === 'string' && text.length > 0 ? [text] : [];
+  });
+  return texts.length > 0 ? texts.join('\n') : undefined;
+}
+
 function outputTextOf(response: unknown): string | undefined {
   if (typeof response === 'string') return response;
+  if (Array.isArray(response)) return textOfBlocks(response);
   if (!response || typeof response !== 'object') return undefined;
+  const { content } = response as { content?: unknown };
+  if (Array.isArray(content)) return textOfBlocks(content);
   const { stdout, stderr } = response as { stdout?: unknown; stderr?: unknown };
   const parts = [stdout, stderr].filter((part): part is string => typeof part === 'string' && part.length > 0);
   return parts.length > 0 ? parts.join('\n') : undefined;
@@ -227,6 +247,7 @@ export class ClaudeAgentSdkEngine implements AgentEngine {
     private readonly sessionInfoFn: SessionInfoFn = sdkGetSessionInfo,
     private readonly getClaudeTools?: () => ClaudeToolsConfig,
     private readonly ensureStudioChrome?: () => Promise<unknown>,
+    private readonly getSddMcp?: () => McpServerConfig | null,
   ) {}
 
   async readSessionTitle(sessionId: string, cwd: string): Promise<string | null> {
@@ -258,6 +279,7 @@ export class ClaudeAgentSdkEngine implements AgentEngine {
         abort,
         env: this.getEnv?.(),
         claudeTools: tools,
+        sddMcp: this.getSddMcp?.() ?? null,
         judgeTool: (toolName, toolInput, hookInput) =>
           cb.judgeTool(toolName, toolInput, {
             author: mapper.authorForAgentId(hookInput.agent_id),

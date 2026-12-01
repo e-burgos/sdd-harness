@@ -92,6 +92,12 @@ export const ClientCommand = z.discriminatedUnion('cmd', [
   z.object({ ...cmd('kit.mergeDrivers.install') }),
   z.object({ ...cmd('kit.format.check') }),
   z.object({ ...cmd('kit.format.apply') }),
+  z.object({ ...cmd('kit.mcp.status') }),
+  z.object({ ...cmd('kit.mcp.enable'), enabled: z.boolean() }),
+  z.object({ ...cmd('kit.mcp.project') }),
+  z.object({ ...cmd('kit.mcp.repair') }),
+  z.object({ ...cmd('kit.mcp.install') }),
+  z.object({ ...cmd('kit.mcp.decline') }),
   z.object({ ...cmd('claude.tools.get') }),
   z.object({
     ...cmd('claude.tools.set'),

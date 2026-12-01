@@ -23,7 +23,9 @@ import type {
   ThreadOptions,
   WorkspaceSnapshot,
 } from '@sdd-studio/protocol';
+import { isSddMcpActive, SDD_MCP_TOOL_PREFIX } from '../engine/sdd-mcp';
 import { createLessonsLoader, createStablePrefixLoader } from '../engine/stable-prefix';
+import { createSddCatalogReader, sddToolAccess, type SddCatalogReader } from './sdd-tool-access';
 import { buildTurnPrompt, type AcceptedMessage } from '../engine/prompt-content';
 import { diffFor, summarizeTool } from '../engine/tool-summary';
 import {
@@ -81,6 +83,7 @@ export interface SessionManagerDeps {
   engine: AgentEngine;
   store: ThreadStore;
   stablePrefix?: () => string;
+  sddCatalog?: SddCatalogReader;
   packContext?: PackContext;
   snapshot: () => WorkspaceSnapshot;
   broadcast: (message: ServerEvent) => void;
@@ -196,6 +199,7 @@ export class SessionManager {
   private readonly newId: () => string;
   private readonly now: () => string;
   private readonly stablePrefix: () => string;
+  private readonly sddCatalog: SddCatalogReader;
   private readonly packContext: PackContext;
   private lastPresence = '';
   private queueCounter = 0;
@@ -203,7 +207,8 @@ export class SessionManager {
   constructor(private readonly deps: SessionManagerDeps) {
     this.newId = deps.newId ?? randomUUID;
     this.now = deps.now ?? (() => new Date().toISOString());
-    this.stablePrefix = deps.stablePrefix ?? createStablePrefixLoader(deps.root);
+    this.stablePrefix = deps.stablePrefix ?? createStablePrefixLoader(deps.root, undefined, () => isSddMcpActive(deps.root, deps.snapshot().tools));
+    this.sddCatalog = deps.sddCatalog ?? createSddCatalogReader(deps.root);
     this.packContext = deps.packContext ?? createPackContext({ root: deps.root, readLessons: createLessonsLoader(deps.root) });
     this.documents = deps.tracker ?? new DocumentChangeTracker(deps.root);
     this.tracker = new PresenceTracker(() => deps.snapshot().agents.map((a) => a.id));
@@ -664,6 +669,10 @@ export class SessionManager {
       if (outcome === 'ok' && ctx.output) this.bindFromOutput(thread, ctx.output);
       return;
     }
+    if (ctx.toolName.startsWith(SDD_MCP_TOOL_PREFIX)) {
+      if (outcome === 'ok' && ctx.output) this.bindFromOutput(thread, ctx.output);
+      return;
+    }
     const live = this.liveOf(thread.id);
     const run = live.exactRuns.get(ctx.toolUseId);
     live.exactRuns.delete(ctx.toolUseId);
@@ -912,6 +921,10 @@ export class SessionManager {
 
     const hookReason = request.toolUseId ? live.hookDenied.get(request.toolUseId) : undefined;
     if (hookReason !== undefined) return { behavior: 'deny', message: hookReason };
+
+    const sddAccess = sddToolAccess(request.toolName, await this.sddCatalog.read());
+    if (sddAccess === 'read') return { behavior: 'allow' };
+    if (sddAccess === 'write' && !live.writes) return { behavior: 'deny', message: 'plan mode: this kit tool writes' };
 
     let gateWarning: string | undefined;
     const target = editTargetOf(request.toolName, request.input);

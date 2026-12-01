@@ -63,6 +63,36 @@ describe('claude tools config', () => {
     const o = buildQueryOptions(input(), { ...handlers(), claudeTools: claudeConfig({ browser: { enabled: false, browserUrl: 'http://x:1' } }) });
     expect(o.mcpServers).toBeUndefined();
   });
+  it('keeps the sdd server next to chrome-devtools instead of replacing it', () => {
+    const sdd = { type: 'stdio' as const, command: 'node', args: ['/repo/sdd/scripts/sdd-mcp.mjs'], env: { CLAUDE_PROJECT_DIR: '/repo' } };
+    const o = buildQueryOptions(input(), { ...handlers(), sddMcp: sdd, claudeTools: claudeConfig({ browser: { enabled: true, browserUrl: null } }) });
+    expect(Object.keys(o.mcpServers ?? {}).sort()).toEqual(['chrome-devtools', 'sdd']);
+    expect(o.mcpServers?.sdd).toEqual(sdd);
+  });
+  it('adds the sdd server alone, with or without a tools config', () => {
+    const sdd = { type: 'stdio' as const, command: 'node', args: ['/repo/sdd/scripts/sdd-mcp.mjs'] };
+    expect(buildQueryOptions(input(), { ...handlers(), sddMcp: sdd }).mcpServers).toEqual({ sdd });
+    expect(buildQueryOptions(input(), { ...handlers(), sddMcp: sdd, claudeTools: claudeConfig({ browser: { enabled: false, browserUrl: null } }) }).mcpServers).toEqual({ sdd });
+  });
+  it('omits the sdd server when there is none or the dev disabled it', () => {
+    const sdd = { type: 'stdio' as const, command: 'node', args: ['x'] };
+    expect(buildQueryOptions(input(), { ...handlers(), sddMcp: null }).mcpServers).toBeUndefined();
+    expect(buildQueryOptions(input(), { ...handlers(), sddMcp: sdd, claudeTools: claudeConfig({ browser: { enabled: false, browserUrl: null }, disabledMcpServers: ['sdd'] }) }).mcpServers).toBeUndefined();
+  });
+  it('reads the sdd server from the injected getter on every turn', async () => {
+    const seen: Options['mcpServers'][] = [];
+    const fn: QueryFn = ({ options }) => {
+      seen.push(options!.mcpServers);
+      return Object.assign((async function* () {})(), { interrupt: async () => undefined }) as unknown as Query;
+    };
+    let server: { type: 'stdio'; command: string; args: string[] } | null = { type: 'stdio', command: 'node', args: ['a'] };
+    const engine = new ClaudeAgentSdkEngine(fn, undefined, 'stream', undefined, undefined, undefined, () => server);
+    const callbacks = { emit: () => {}, onSessionId: () => {}, judgeTool: () => ({ kind: 'allow' as const }), requestApproval: async () => ({ behavior: 'allow' as const }), ...noPending };
+    await engine.startTurn(input(), callbacks).done;
+    server = null;
+    await engine.startTurn(input(), callbacks).done;
+    expect(seen).toEqual([{ sdd: { type: 'stdio', command: 'node', args: ['a'] } }, undefined]);
+  });
   it('reads the config from the injected getter on every turn and reports the init', async () => {
     let config = claudeConfig();
     const seen: Options[] = [];
@@ -674,6 +704,34 @@ describe('tool lifecycle hooks', () => {
     await run(hooks, 'PostToolUse', post('PostToolUse', tool));
     expect(beforeTool).toHaveBeenCalledOnce();
     expect(afterTool).toHaveBeenCalledWith(expect.objectContaining({ tool_name: tool }), 'ok');
+  });
+  it('calls afterTool for kit MCP tools and not for other MCP tools', async () => {
+    const afterTool = vi.fn(async () => {});
+    const hooks = hooksOf({ afterTool });
+    await run(hooks, 'PostToolUse', post('PostToolUse', 'mcp__sdd__sdd_use'));
+    await run(hooks, 'PostToolUseFailure', post('PostToolUseFailure', 'mcp__sdd__sdd_gate', { error: 'x' }));
+    await run(hooks, 'PostToolUse', post('PostToolUse', 'mcp__other__ping'));
+    expect(afterTool.mock.calls.map((c) => (c as unknown as [{ tool_name: string }])[0].tool_name)).toEqual(['mcp__sdd__sdd_use', 'mcp__sdd__sdd_gate']);
+  });
+  it.each([
+    ['content blocks', [{ type: 'text', text: 'a' }, { type: 'text', text: 'SDD-BIND fix=F' }], 'a\nSDD-BIND fix=F'],
+    ['an MCP result', { content: [{ type: 'text', text: 'SDD-BIND fix=F' }] }, 'SDD-BIND fix=F'],
+    ['a plain string', 'SDD-BIND fix=F', 'SDD-BIND fix=F'],
+  ])('reads the output of a kit MCP tool from %s', async (_name, response, expected) => {
+    const afterTool = vi.fn(async (_hookInput: unknown, _outcome: string) => {});
+    const calls: string[] = [];
+    const fn: QueryFn = ({ options }) => {
+      async function* gen() {
+        await options!.hooks!.PostToolUse![0]!.hooks[0]!(post('PostToolUse', 'mcp__sdd__sdd_use', { tool_response: response }), undefined, { signal: new AbortController().signal });
+      }
+      return Object.assign(gen(), { interrupt: async () => undefined }) as unknown as Query;
+    };
+    await new ClaudeAgentSdkEngine(fn).startTurn(input(), {
+      emit: () => {}, onSessionId: () => {}, judgeTool: () => ({ kind: 'allow' }), ...noPending, requestApproval: async () => ({ behavior: 'allow' }),
+      afterTool: async (ctx) => void calls.push(ctx.output ?? ''),
+    }).done;
+    expect(calls).toEqual([expected]);
+    expect(afterTool).not.toHaveBeenCalled();
   });
   it('ignores tools that cannot touch documents', async () => {
     const beforeTool = vi.fn(async () => {});

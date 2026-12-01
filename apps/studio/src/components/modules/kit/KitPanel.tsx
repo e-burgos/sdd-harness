@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@e-burgos/tucu-ui';
-import { BookOpen, Bot, GitMerge, Shield, Braces, Brain, FileText, FolderTree, ListChecks, ScrollText, Sparkles, TriangleAlert, Wrench, type LucideIcon } from 'lucide-react';
+import { BookOpen, Bot, GitMerge, Plug, Shield, Braces, Brain, FileText, FolderTree, ListChecks, ScrollText, Sparkles, TriangleAlert, Wrench, type LucideIcon } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
 import { useT, type TFunction } from '@/lib/i18n/i18n';
 import { matchesQuery } from '@/lib/nav/search';
@@ -46,6 +46,7 @@ export function KitPanel() {
   const [query] = useModuleQuery('kit');
   const { supports } = useBridgeFeatures();
   const parallel = supports('kit-parallel');
+  const mcp = supports('kit-mcp');
   const entries = index?.entries ?? null;
 
   const groups = useMemo<Group[]>(() => {
@@ -70,6 +71,7 @@ export function KitPanel() {
         rows: [
           { view: { kind: 'tools' }, label: t('module.kit.row.tools'), icon: Wrench, meta: toolsMeta(snapshot?.tools, t) },
           ...(parallel ? [{ view: { kind: 'parallel' } as KitView, label: t('module.kit.row.parallel'), icon: GitMerge }] : []),
+          ...(mcp ? [{ view: { kind: 'mcp' } as KitView, label: t('module.kit.row.mcp'), icon: Plug }] : []),
         ],
       },
       { id: 'docs', title: t('module.kit.group.docs'), rows: docRows },
@@ -90,7 +92,7 @@ export function KitPanel() {
       },
     ];
     return all.map((group) => ({ ...group, rows: group.rows.filter((row) => matchesQuery(query, row.label, ...kitSearchTerms(row.view, snapshot, entries))) })).filter((group) => group.rows.length > 0);
-  }, [entries, lang, parallel, query, snapshot, t]);
+  }, [entries, lang, mcp, parallel, query, snapshot, t]);
 
   return (
     <ModulePanel moduleId="kit" status={snapshot === null ? 'loading' : 'ready'} hasResults={groups.length > 0}>

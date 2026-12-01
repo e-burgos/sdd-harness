@@ -14,6 +14,7 @@ import { SessionManager } from '../sessions/session-manager';
 import { PackStatsError } from '../workspace/pack-runner';
 import { GateCheckError } from '../workspace/gate-runner';
 import type { ParallelRunner } from '../workspace/parallel-runner';
+import type { McpRunner } from '../workspace/mcp-runner';
 import { ScriptError } from '../workspace/script-runner';
 import { ThreadStore } from '../sessions/store';
 import { copyFixture, waitFor } from '../test-utils/fixture';
@@ -41,7 +42,7 @@ afterEach(async () => {
 async function handlers(
   broadcast: (e: ServerEvent) => void = () => {},
   refresh: () => Promise<unknown> = async () => null,
-  extra: { claudeInventory?: ClaudeInventoryService; rtkGain?: (root: string) => Promise<RtkGain>; packStats?: (root: string, spec: string, cycle: string) => Promise<KitPackStats>; gateCheck?: (root: string, spec: string, cycle: string | undefined) => Promise<KitGateResult>; parallel?: ParallelRunner; now?: () => Date; integrations?: KitIntegrations; chromeStatus?: ChromeStatusService; claudeMcp?: ClaudeMcpService; openSettings?: OpenStudioChromeDeps } = {},
+  extra: { claudeInventory?: ClaudeInventoryService; rtkGain?: (root: string) => Promise<RtkGain>; packStats?: (root: string, spec: string, cycle: string) => Promise<KitPackStats>; gateCheck?: (root: string, spec: string, cycle: string | undefined) => Promise<KitGateResult>; parallel?: ParallelRunner; mcp?: McpRunner; now?: () => Date; integrations?: KitIntegrations; chromeStatus?: ChromeStatusService; claudeMcp?: ClaudeMcpService; openSettings?: OpenStudioChromeDeps } = {},
   runner: CommandRunner = new CommandRunner(root, broadcast, () => 'run-1'),
 ) {
   const snapshot = (await loadWorkspaceSnapshot(root)).snapshot;
@@ -749,5 +750,52 @@ describe('kit parallel commands', () => {
 
   it('announces kit-parallel in the welcome features', async () => {
     expect((await handlers()).welcome().features).toContain('kit-parallel');
+  });
+});
+
+describe('kit mcp commands', () => {
+  const status = {
+    enabled: true,
+    project: [{ file: '.mcp.json', state: 'registered' }],
+    server: { ok: true, version: '0.25.1', tools: 23 },
+    machine: { decision: null, installed: false, responds: null },
+    user: [{ harness: 'claude', state: 'missing' }],
+    projects: 0,
+  };
+  const fakeMcp = (calls: string[], failure?: Error): McpRunner => {
+    const answer = (name: string) => async () => {
+      calls.push(name);
+      if (failure) throw failure;
+      return status;
+    };
+    return {
+      status: answer('status'),
+      enable: async (enabled) => (calls.push(`enable:${enabled}`), status),
+      registerProject: answer('project'),
+      repair: answer('repair'),
+      install: answer('install'),
+      decline: answer('decline'),
+    };
+  };
+
+  it('routes every kit.mcp command to the runner and answers with the status', async () => {
+    const calls: string[] = [];
+    const refreshes: string[] = [];
+    const h = await handlers(undefined, async () => void refreshes.push('r'), { mcp: fakeMcp(calls) });
+    for (const name of ['status', 'project', 'repair', 'install', 'decline']) {
+      expect(await h.handle(cmd({ cmd: `kit.mcp.${name}` }))).toEqual(status);
+    }
+    expect(await h.handle(cmd({ cmd: 'kit.mcp.enable', enabled: false }))).toEqual(status);
+    expect(calls).toEqual(['status', 'project', 'repair', 'install', 'decline', 'enable:false']);
+    expect(refreshes).toHaveLength(5);
+  });
+
+  it('turns a rejected script into bad-request', async () => {
+    const h = await handlers(undefined, undefined, { mcp: fakeMcp([], new ScriptError('bad-request', 'nope')) });
+    await expect(h.handle(cmd({ cmd: 'kit.mcp.install' }))).rejects.toMatchObject({ code: 'bad-request', message: 'nope' });
+  });
+
+  it('announces kit-mcp in the welcome features', async () => {
+    expect((await handlers()).welcome().features).toContain('kit-mcp');
   });
 });

@@ -5,44 +5,50 @@ All notable changes to `@e-burgos/sdd-harness` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.25.1] - 2026-12-01
-
-### Changed
-- `sdd:validate` deja de repetir avisos que no piden acción (FIX-e-burgos-020): el de ciclo `lite`
-  que creó tablas o endpoints calla si la sección de decisiones técnicas de su `plan.md` los nombra;
-  el de bloque con más de 4 tasks / 12 SP no sale para ciclos cerrados; el umbral del journal es una
-  línea `ℹ` fuera de los avisos y vuelve a ser aviso solo con `pnpm sdd:validate --closing` (lo que
-  corre quien cierra un ciclo o fix).
-
-### Added
-- Formato canónico verificable de los registros (FIX-e-burgos-021): `pnpm sdd:format` (y
-  `--check`) los reescribe como `JSON.stringify(doc, null, 2)`; `sdd:validate` avisa en una línea
-  si alguno no lo está; en repos con prettier, la instalación y el update suman `sdd/**/*.json` al
-  `.prettierignore` raíz.
-- `sdd:verify --maxWorkers N` (FIX-e-burgos-022), con tope por defecto en
-  `sdd/global.json → verify.max_workers` (si falta, la mitad de los núcleos): se aplica con el marcador
-  `{max_workers}`, a `vitest`/`jest` invocados directo y como `--parallel` a `nx run-many|affected`;
-  los comandos que no se pueden acotar se listan en un aviso.
-
 ## [0.25.0] - 2026-12-01
 
 ### Added
-- Merge drivers de git para los registros del kit (spec-e-burgos-033): `global.json`, `api.json`,
-  `components.json`, `schema.json`, `fixes.json`, `reservations.json` y `specs/index.json` se unen
-  por id en 3 vías (altas de los dos lados, cambios de un solo lado, `changelog` unidos); la tabla de
-  subproyectos de `context/constitution.md`, fila por fila; `tasks.json` y `catalog.json` se dejan
-  para regenerar. Solo queda conflicto si el mismo campo cambió distinto en los dos lados. Declarados
-  en `sdd/.gitattributes` y registrados en `.git/config` por `setup-agents`, `pnpm sdd:merge-drivers`
-  o `harness configure merge-drivers`.
-- `pnpm sdd:reserve <spec> --ep N --comp N --migration`: reserva rangos libres de `EP-`/`COMP-` por
-  app (con huecos, 3 o 4 dígitos, mirando todos los worktrees) y un prefijo de migración en
-  `sdd/reservations.json` (schema nuevo, dato del usuario). `sdd:validate` avisa —o falla con
-  `"policy": "error"`— si una spec usa ids fuera de su reserva o en la de otra; `release` y `prune`
-  liberan las reservas.
-- `pnpm sdd:fix <spec|-> "título" --type … --severity …`: registra el fix en `fixes.json` con todos
-  los campos del schema, crea su documento desde la plantilla mínima y ata la sesión (`SDD-BIND`);
-  `pnpm sdd:fix close <FIX-id> …` lo pasa a `implemented` con `resolved_at` y `usage`.
-- `scripts/lib/registry-format.mjs`: formato canónico único de los registros JSON.
+- **MCP `sdd`: el kit operable desde cualquier agente** (spec-e-burgos-035).
+  - **Catálogo y servidor:** el catálogo único `sdd/commands.json` describe cada comando del kit y
+    `sdd/scripts/sdd-mcp.mjs`, un servidor stdio sin dependencias, lo expone como tool tipada (`sdd_<comando>`)
+    ejecutando los scripts del repo. Suma `sdd_projects`, `sdd_status`, `sdd_context` y resources `sdd://`.
+  - **Instalación y chequeo:** `pnpm sdd:mcp` / `harness mcp` lo registran en el proyecto y, con permiso
+    (se pregunta una vez por máquina), lo instalan en `~/.sdd-harness` y lo registran a nivel usuario en
+    Claude Code, Gemini, VS Code y Codex. `setup-agents` lo repara solo, la regla cero informa su estado al
+    arrancar la sesión y `sdd:validate` avisa si falta.
+  - **Skill `sdd-kit`:** playbooks por situación y por rol, cada paso con la tool MCP y su `pnpm`. Los
+    agentes, skills de rol y prompts apuntan a su playbook y la regla cero anuncia el kit y el MCP.
+  - **Studio:** usa el mismo MCP para sus agentes y muestra y repara su estado.
+- **Specs en paralelo sin fricción** (spec-e-burgos-033).
+  - **Merge drivers de git para los registros:**
+    - `global`, `api`, `components`, `schema`, `fixes`, `reservations` y `specs/index.json` se unen por id
+      en 3 vías: altas de los dos lados, cambios de un solo lado y `changelog` unidos.
+    - La tabla de `context/constitution.md` se une fila por fila.
+    - `tasks.json` y `catalog.json` se regeneran.
+    - Solo queda conflicto si el mismo campo cambió distinto en los dos lados.
+    - Los drivers se registran con `setup-agents`, `pnpm sdd:merge-drivers` o `harness configure merge-drivers`.
+  - **`pnpm sdd:reserve`:** reserva rangos de `EP-`/`COMP-` por app (con huecos, 3 o 4 dígitos, todos los
+    worktrees) y un prefijo de migración en `sdd/reservations.json`. `sdd:validate` avisa, o falla con
+    `"policy": "error"`, si una spec usa ids fuera de su reserva.
+  - **`pnpm sdd:fix` / `sdd:fix close`:** el fix completo en `fixes.json`, su documento y la atadura de la
+    sesión en un paso, y el cierre con `usage`.
+- **Studio** abre y cierra fixes, reserva ids, registra merge drivers, formatea registros y acota los workers
+  de verify (spec-e-burgos-034).
+- **Formato canónico de los registros** (FIX-e-burgos-021): `pnpm sdd:format [--check]`, con aviso de
+  `sdd:validate`. En repos con prettier, `sdd/**/*.json` va al `.prettierignore`.
+- **`sdd:verify --maxWorkers N`** (FIX-e-burgos-022): tope en `global.json → verify.max_workers` o, si falta,
+  la mitad de los núcleos. Se aplica con el marcador `{max_workers}`, a `vitest`/`jest` directos y como
+  `--parallel` a nx.
+
+### Changed
+- `sdd:validate` deja de repetir avisos que no piden acción (FIX-e-burgos-020):
+  - el de ciclo `lite` con tablas o endpoints calla si `plan.md` los justifica;
+  - el de bloque con más de 4 tasks / 12 SP no sale en ciclos cerrados;
+  - el del journal es una línea `ℹ` que vuelve a ser aviso con `--closing`.
+
+### Fixed
+- El mod de Claude Code ata la sesión después de `pnpm sdd:fix` y de las tools `mcp__sdd__*`.
+- Studio mostraba las fechas sin hora un día antes en zonas horarias negativas.
 
 ## [0.24.1] - 2026-12-01
 

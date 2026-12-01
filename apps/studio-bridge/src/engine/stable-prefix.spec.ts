@@ -5,9 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   STABLE_PREFIX_MAX_BYTES,
   STABLE_PREFIX_SOURCES,
+  composeKitLine,
   composeStablePrefix,
   createStablePrefixLoader,
 } from './stable-prefix';
+import { SDD_KIT_LINE } from './sdd-mcp';
 
 let root: string;
 
@@ -105,5 +107,27 @@ describe('createStablePrefixLoader', () => {
   it('does not summarize: content appears verbatim', () => {
     writeSource('sdd/memory/lessons.md', 'a long lesson body');
     expect(createStablePrefixLoader(root, vi.fn())()).toContain('\na long lesson body\n');
+  });
+});
+
+describe('kit operation line', () => {
+  it('stays out of the prefix unless the sdd MCP is active', () => {
+    writeAll();
+    const plain = createStablePrefixLoader(root, vi.fn())();
+    expect(plain).not.toContain(SDD_KIT_LINE);
+    expect(createStablePrefixLoader(root, vi.fn(), () => false)()).toBe(plain);
+  });
+
+  it('adds one fixed line after the sources while the server is active', () => {
+    writeAll();
+    const plain = createStablePrefixLoader(root, vi.fn())();
+    const withLine = createStablePrefixLoader(root, vi.fn(), () => true)();
+    expect(withLine).toBe(`${plain}\n\n${composeKitLine()}`);
+    expect(withLine).toContain(SDD_KIT_LINE);
+    expect(createStablePrefixLoader(root, vi.fn(), () => true)()).toBe(withLine);
+  });
+
+  it('is still emitted when no source is readable', () => {
+    expect(createStablePrefixLoader(root, vi.fn(), () => true)()).toBe(composeKitLine());
   });
 });

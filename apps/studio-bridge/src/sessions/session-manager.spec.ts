@@ -1986,3 +1986,57 @@ describe('SessionManager history and questions', () => {
     expect(types(await m.history(t.id, 0, false, true))).toEqual(expect.arrayContaining(['question.requested', 'question.resolved']));
   });
 });
+
+describe('SessionManager sdd MCP tools', () => {
+  const catalog = { read: async () => new Map([['use', { writes: false }], ['fix_close', { writes: true }]]) };
+  const idleOf = (m: SessionManager, id: string) => waitFor(() => statusOf(m, id) === 'idle');
+  const startedTools = (id: string) => eventsOf(id).flatMap((e) => (e.type === 'tool.start' ? [e.tool] : []));
+  const run = async (text: string, options = opts) => {
+    const { m } = await manager(new FakeEngine(1), undefined, { sddCatalog: catalog });
+    const t = await m.createThread({ channelId: 'general', options, text });
+    return { m, id: t.id };
+  };
+
+  it('runs a read-only kit tool without asking', async () => {
+    const { m, id } = await run('#sdd-read');
+    await idleOf(m, id);
+    expect(pendingApproval(id)).toBeUndefined();
+    expect(startedTools(id)).toContain('mcp__sdd__sdd_status');
+  });
+
+  it('asks before a kit tool that writes, like a Bash command that writes', async () => {
+    const { m, id } = await run('#sdd-write');
+    const request = await waitFor(() => pendingApproval(id));
+    expect(request.tool).toBe('mcp__sdd__sdd_fix_close');
+    expect(request.always).toEqual({ kind: 'mcp', tool: 'mcp__sdd__sdd_fix_close' });
+    m.respondApproval(request.approvalId, 'allow', undefined, 'once');
+    await idleOf(m, id);
+    expect(startedTools(id)).toContain('mcp__sdd__sdd_fix_close');
+  });
+
+  it('remembers an always rule for a kit tool that writes', async () => {
+    const { m, id } = await run('#sdd-write');
+    const request = await waitFor(() => pendingApproval(id));
+    m.respondApproval(request.approvalId, 'allow', undefined, 'thread');
+    await idleOf(m, id);
+    sent.length = 0;
+    await m.send(id, { text: '#sdd-write' });
+    await idleOf(m, id);
+    expect(pendingApproval(id)).toBeUndefined();
+    expect(startedTools(id)).toContain('mcp__sdd__sdd_fix_close');
+  });
+
+  it('denies a kit tool that writes in plan mode without asking', async () => {
+    const { m, id } = await run('#sdd-write', { ...opts, permissionMode: 'plan' });
+    await idleOf(m, id);
+    expect(pendingApproval(id)).toBeUndefined();
+    expect(startedTools(id)).not.toContain('mcp__sdd__sdd_fix_close');
+  });
+
+  it('binds the thread from the SDD-BIND line of a kit tool result', async () => {
+    const { m, id } = await run('#sdd-bind');
+    await waitFor(() => m.list().find((t) => t.id === id)?.link.target.kind === 'fix');
+    await idleOf(m, id);
+    expect(m.list().find((t) => t.id === id)?.link.targets?.at(-1)).toEqual({ kind: 'fix', fixId: 'FIX-dev-001-001', origin: 'manual' });
+  });
+});

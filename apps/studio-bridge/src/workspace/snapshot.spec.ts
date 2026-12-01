@@ -232,7 +232,7 @@ describe('tools state and documents in the snapshot', () => {
     const { snapshot } = await loadWorkspaceSnapshot(root);
     const raw = await readFile(path.join(root, 'sdd/tools.json'));
     expect(snapshot.tools).toEqual({
-      status: 'ok', rtkEnabled: false, modEnabled: false, gate: 'block', modLinked: false, revision: computeToolsRevision(raw),
+      status: 'ok', rtkEnabled: false, modEnabled: false, gate: 'block', sddMcpEnabled: true, modLinked: false, revision: computeToolsRevision(raw),
     });
   });
 

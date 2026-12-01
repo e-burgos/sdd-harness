@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { SDD_KIT_LINE } from './sdd-mcp';
 
 export const STABLE_PREFIX_SOURCES = [
   'sdd/context/context_prompt.md',
@@ -52,8 +53,19 @@ function createSourcesLoader(root: string, sources: readonly string[], warn: (me
     );
 }
 
-export const createStablePrefixLoader = (root: string, warn: (message: string) => void = defaultWarn): (() => string) =>
-  createSourcesLoader(root, STABLE_PREFIX_SOURCES, warn);
+export const composeKitLine = (): string => `<kit-operation>\n${SDD_KIT_LINE}\n</kit-operation>`;
+
+export const createStablePrefixLoader = (
+  root: string,
+  warn: (message: string) => void = defaultWarn,
+  sddMcpActive: () => boolean = () => false,
+): (() => string) => {
+  const sources = createSourcesLoader(root, STABLE_PREFIX_SOURCES, warn);
+  return () => {
+    const prefix = sources();
+    return sddMcpActive() ? [prefix, composeKitLine()].filter((part) => part.length > 0).join('\n\n') : prefix;
+  };
+};
 
 export const createLessonsLoader = (root: string, warn: (message: string) => void = defaultWarn): (() => string) =>
   createSourcesLoader(root, [LESSONS_SOURCE], warn);

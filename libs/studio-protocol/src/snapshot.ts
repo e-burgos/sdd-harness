@@ -132,6 +132,7 @@ export const KitToolsState = z.object({
   modEnabled: z.boolean().nullable(),
   gate: GateMode.nullable(),
   modLinked: z.boolean(),
+  sddMcpEnabled: z.boolean().optional().catch(undefined),
   revision: ToolsRevision.nullable(),
   exempt: z.array(z.string().min(1).max(256)).max(64).optional().catch(undefined),
 });

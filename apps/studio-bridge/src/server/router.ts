@@ -20,6 +20,7 @@ import { createKitIntegrations, type KitIntegrations } from '../workspace/kit-in
 import { setKitTool } from '../workspace/kit-tools';
 import { GateCheckError, readGateCheck } from '../workspace/gate-runner';
 import { createParallelRunner, type ParallelRunner } from '../workspace/parallel-runner';
+import { createMcpRunner, type McpRunner } from '../workspace/mcp-runner';
 import { ScriptError } from '../workspace/script-runner';
 import { PackStatsError, readPackStats } from '../workspace/pack-runner';
 import { readRtkGain } from '../workspace/rtk-gain';
@@ -61,6 +62,7 @@ export function createHandlers(d: {
   packStats?: (root: string, spec: string, cycle: string) => Promise<KitPackStats>;
   gateCheck?: (root: string, spec: string, cycle: string | undefined) => Promise<KitGateResult>;
   parallel?: ParallelRunner;
+  mcp?: McpRunner;
   integrations?: KitIntegrations;
   claudeInventory?: ClaudeInventoryService;
   chromeStatus?: ChromeStatusService;
@@ -70,6 +72,7 @@ export function createHandlers(d: {
 }): BridgeHandlers {
   const integrations = d.integrations ?? createKitIntegrations();
   const parallel = d.parallel ?? createParallelRunner(d.root);
+  const mcp = d.mcp ?? createMcpRunner(d.root);
   const refreshWatcher = () => d.watcher.refresh().catch(() => null);
   const parallelWrite = async <T>(action: Promise<T>): Promise<T> => {
     try {
@@ -212,6 +215,18 @@ export function createHandlers(d: {
           return withScriptErrors(parallel.format(false));
         case 'kit.format.apply':
           return withScriptErrors(parallelWrite(parallel.format(true)));
+        case 'kit.mcp.status':
+          return withScriptErrors(mcp.status());
+        case 'kit.mcp.enable':
+          return withScriptErrors(parallelWrite(mcp.enable(command.enabled)));
+        case 'kit.mcp.project':
+          return withScriptErrors(parallelWrite(mcp.registerProject()));
+        case 'kit.mcp.repair':
+          return withScriptErrors(parallelWrite(mcp.repair()));
+        case 'kit.mcp.install':
+          return withScriptErrors(parallelWrite(mcp.install()));
+        case 'kit.mcp.decline':
+          return withScriptErrors(parallelWrite(mcp.decline()));
         case 'kit.tools.set': {
           const result = await setKitTool(d.root, command.change, command.expectedRevision);
           if (result.changed) {

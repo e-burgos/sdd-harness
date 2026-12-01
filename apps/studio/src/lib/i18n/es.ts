@@ -3,6 +3,7 @@ import { homeEs } from './modules/home';
 import { specsEs } from './modules/specs';
 import { fixesEs } from './modules/fixes';
 import { parallelEs } from './modules/parallel';
+import { mcpEs } from './modules/mcp';
 import { agentsEs } from './modules/agents';
 import { activityEs } from './modules/activity';
 import { mapEs } from './modules/map';
@@ -22,6 +23,7 @@ export const es = {
   ...specsEs,
   ...fixesEs,
   ...parallelEs,
+  ...mcpEs,
   ...agentsEs,
   ...activityEs,
   ...mapEs,

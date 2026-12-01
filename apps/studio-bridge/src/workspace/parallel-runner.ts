@@ -121,7 +121,7 @@ export async function mergeDriversStatus(run: ScriptRunner): Promise<KitMergeDri
 }
 
 export async function installMergeDrivers(run: ScriptRunner): Promise<KitMergeDrivers> {
-  const result = await run('sdd-merge', ['install', '--quiet']);
+  const result = await run('sdd-merge', ['install']);
   if (result.code === USAGE_EXIT) throw new ScriptError('bad-request', scriptMessage(result, 'sdd-merge rejected the request'));
   if (result.code !== 0) throw new ScriptError('internal', `sdd-merge failed (${result.code})`);
   return mergeDriversStatus(run);

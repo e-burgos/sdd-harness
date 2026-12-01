@@ -18,6 +18,7 @@ import { cachedClaudeTools, readClaudeTools } from '../workspace/claude-tools';
 import { createFileIndex } from '../workspace/file-index';
 import { KitIndexer } from '../workspace/kit-index';
 import { createSessionsFeed, type SessionsFeed } from '../workspace/sessions-feed';
+import { sddMcpServer } from '../engine/sdd-mcp';
 import { startWorkspaceWatcher } from '../workspace/watcher';
 
 export interface ProjectRuntime {
@@ -94,7 +95,7 @@ export async function openProjectRuntime(root: string, deps: ProjectRuntimeDeps)
   try {
     await readClaudeTools(root).catch(() => undefined);
     await claudeInventory.load();
-    const engine = deps.engine === 'fake' ? new FakeEngine() : new ClaudeAgentSdkEngine(undefined, () => auth.env(), 'stream', undefined, () => cachedClaudeTools(root), () => studioChrome.ensure());
+    const engine = deps.engine === 'fake' ? new FakeEngine() : new ClaudeAgentSdkEngine(undefined, () => auth.env(), 'stream', undefined, () => cachedClaudeTools(root), () => studioChrome.ensure(), () => sddMcpServer(root, watcher.current().tools));
     sessions = new SessionManager({
       root,
       attachments,

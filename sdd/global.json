@@ -378,9 +378,7 @@
       "cycles_completed": 1,
       "description": "Studio abre y cierra fixes, reserva ids, registra merge drivers, formatea registros y acota los workers de sdd:verify.",
       "completed_at": "2026-12-01"
-    }
-  ],
-  "in_progress_modules": [
+    },
     {
       "module": "sdd-mcp",
       "spec": "spec-e-burgos-035-sdd-mcp",
@@ -390,10 +388,12 @@
         "apps/studio-bridge",
         "apps/studio"
       ],
-      "cycles_completed": 3,
-      "description": "MCP local del kit con catálogo único de comandos, instalación y chequeo automáticos, skill sdd-kit y Studio sobre el mismo MCP."
+      "cycles_completed": 4,
+      "description": "MCP local del kit con catálogo único de comandos, instalación y chequeo automáticos, skill sdd-kit y Studio sobre el mismo MCP.",
+      "completed_at": "2026-12-01"
     }
   ],
+  "in_progress_modules": [],
   "pending_modules": [
     {
       "module": "studio-framework-vision",
