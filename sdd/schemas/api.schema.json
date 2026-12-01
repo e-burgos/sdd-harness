@@ -78,7 +78,7 @@
       "properties": {
         "id": {
           "type": "string",
-          "pattern": "^EP-\\d{3}$",
+          "pattern": "^EP-\\d{3,4}$",
           "description": "Correlative per app-key, never global."
         },
         "method": {

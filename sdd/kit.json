@@ -1,5 +1,5 @@
 {
-  "kit_version": "0.24.0",
+  "kit_version": "0.24.1",
   "installed_at": "2026-11-21",
   "files": {
     ".gitattributes": "2973802e4a811511277152c11731ed21c219561c6794efe4aaf445e7a4596280",
@@ -53,11 +53,11 @@
     "prompts/review-cycle.prompt.md": "b477c07be342f600f447c02bdc21171aba9bc67e749507995cdc61367e069ffc",
     "prompts/sdd-steward.prompt.md": "024cee7c065ec46fb4994a0879a0294de70eeaec5726c2821a6c903784abc2cb",
     "prompts/start-sdd-cycle.prompt.md": "deb7eb15fca1f533a8311f338c92d6ebdb597da2b2a392ee0f39dac062fba848",
-    "schemas/api.schema.json": "9b9fba76331ed49b27542737a527aad81cf7059e3f1d69cdea6641c0ccb54c16",
+    "schemas/api.schema.json": "99683b5b26646de1bdba2b0d264cb5b52616edd200f1fe0787943367b402dd2d",
     "schemas/catalog.schema.json": "c87392d0ae7151847d102459070247fc1b1aab4d23f9809f184d4004b53dad91",
-    "schemas/components.schema.json": "155e063a51724e3bdbafd2f933028ec3591dbfa7ee53d9935d96c3bd531c88bc",
+    "schemas/components.schema.json": "82b3b0d35bd0b4a65759dc8fdf358f6b3d0c285e0fed83de93c9d3872e672642",
     "schemas/cycle-tasks.schema.json": "71ced8d4fc6b193e261261997dc0842b30fb4b5d287209e2c3a18db13039f752",
-    "schemas/cycle.schema.json": "f85d01597027a2986e8ab774cb510637b15bc2fe6bd13ea67a414e2aa894814d",
+    "schemas/cycle.schema.json": "3176cf3c6034b78cb74c9108d3a04cc9ce0989b1c5bd0b0be3c9e23fc2e9ad9d",
     "schemas/db-schema.schema.json": "0b5f6a36f1628ffdb1663d6fcf30cb0cf710432caa754c2e03316c3ed68dddf9",
     "schemas/file-lease.schema.json": "b2339e250a212c5f63a4cf969d2daf751aa4731841a7b869e02b52a580f24104",
     "schemas/fixes.schema.json": "fe79ea91b169caf8b7e94db76c6052f9ce170d3967e0c9b160878dcbe09e1666",
