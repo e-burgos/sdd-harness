@@ -407,7 +407,22 @@ the agent never builds flags by shell. It adds `sdd_projects`, `sdd_status` (sta
 `setup-agents` registers it as `sdd` in `.mcp.json`, `.vscode/mcp.json` and `.gemini/settings.json`
 (`pnpm sdd:mcp` repeats it, `--status` does a real `initialize` and `--disable` turns it off:
 `sdd/tools.json → sdd_mcp`). With the Claude Code mod, `mcp__sdd__sdd_use|gate|fix_open` bind the
-session just like the shell. (private by default), pushes the
+session just like the shell.
+
+**Machine-wide MCP.** `pnpm sdd:mcp --install` (or `harness mcp install` from any folder) copies the server
+to `~/.sdd-harness/mcp/server/` and registers it at user level as `sdd` in the agents present on the
+machine: Claude Code (`claude mcp add --scope user`), Gemini CLI and Antigravity
+(`~/.gemini/settings.json`), VS Code (user `mcp.json`) and Codex CLI (`~/.codex/config.toml`), so the kit
+also answers outside a repo and across projects (`~/.sdd-harness/projects.json`). `harness init` and
+`harness update sdd` ask once per machine (only with a TTY and without `-y`; the answer is kept in
+`~/.sdd-harness/config.json`). With the decision `accepted`, `setup-agents` repairs on its own: it upgrades
+the server when the kit's is newer (never downgrades), re-registers where missing and records the project.
+`pnpm sdd:mcp --status` (or `harness mcp status`) shows the decision, version, registration per agent and
+whether the server answers; `--uninstall` (or `harness mcp uninstall`) undoes everything machine-level.
+None of this blocks: a failure leaves a one-line warning and the `pnpm sdd:*` scripts keep working. The
+rule-zero hook prints the state in one line when the session starts.
+
+**GitHub.** `harness github connect` creates the repo with your `gh` (private by default), pushes the
 kit CI (`.github/workflows/sdd-validate.yml`) and, only if you ask (`--protect` or
 `harness github protect`), requires `sdd:validate` as a status check. With a branch per cycle
 (profile `team`, or `github.branch_per_cycle` in `global.json`), `pnpm sdd:branch <spec> cycle-XX`

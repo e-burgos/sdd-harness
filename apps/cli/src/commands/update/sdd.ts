@@ -8,6 +8,7 @@ import { warnIfNxRootMismatch } from '../../utils/env.js';
 import { updateSDD, type SplitProjectResult } from '../../generators/update.generator.js';
 import { HARNESS_CORE_SINCE, readManifest } from '../../generators/kit-manifest.js';
 import { MIGRATION_MAX_LISTED } from '../../generators/kit-migrations.js';
+import { offerMcpInstall } from '../../utils/mcp-machine.js';
 import { version } from '../../version.js';
 
 function describeSplit(entry: SplitProjectResult): string {
@@ -181,6 +182,8 @@ export const updateSddCommand = defineCommand({
       logger.error((err as Error).message);
       process.exit(1);
     }
+
+    await offerMcpInstall({ cwd, interactive: Boolean(process.stdin.isTTY) && !args.yes });
 
     p.outro(pc.green('SDD kit updated.'));
   },

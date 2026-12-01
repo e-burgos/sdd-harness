@@ -438,6 +438,16 @@ export const COMMANDS: Command[] = [
     ],
   },
   {
+    name: 'mcp',
+    usage: 'harness mcp install | status | uninstall',
+    summary: 'Instala el servidor MCP sdd en la máquina y lo registra a nivel usuario en los agentes presentes.',
+    points: [
+      'install copia el servidor a ~/.sdd-harness/mcp/server/ y registra sdd en Claude Code (claude mcp add --scope user), Gemini CLI/Antigravity, VS Code y Codex CLI — solo en los que haya en la máquina. Idempotente; funciona desde cualquier carpeta.',
+      'status muestra la decisión, la versión instalada, el registro por agente y si el servidor responde initialize; uninstall deshace lo de máquina.',
+      'init y update sdd lo preguntan una sola vez por máquina (solo con TTY y sin -y); con la decisión aceptada, setup-agents repara solo y anota cada proyecto en ~/.sdd-harness/projects.json. Equivale a pnpm sdd:mcp --install|--status|--uninstall.',
+    ],
+  },
+  {
     name: 'info',
     usage: 'harness info',
     summary: 'Radiografía del workspace: apps, servicios, estado SDD.',

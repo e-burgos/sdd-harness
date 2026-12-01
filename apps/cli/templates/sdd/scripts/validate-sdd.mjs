@@ -767,6 +767,18 @@ if (existsSync(join(SDD, 'tools.json'))) {
       video = null;
     }
   }
+  try {
+    const mcp = await import(new URL('./lib/mcp-register.mjs', import.meta.url));
+    if (mcp.sddMcpEnabled(toolsDoc)) {
+      const harness = { '.mcp.json': 'Claude Code', '.vscode/mcp.json': 'Copilot', '.gemini/settings.json': 'Gemini CLI, Antigravity' };
+      const missing = Object.entries(mcp.registrationStates(REPO))
+        .filter(([, state]) => state === 'missing')
+        .map(([file]) => `${file} (${harness[file]})`);
+      if (missing.length > 0) {
+        warn('tools.json', `sdd_mcp on but the "sdd" server is not registered in ${missing.join(', ')} — run pnpm sdd:mcp --project`);
+      }
+    }
+  } catch {}
 }
 
 // ---- 12b. Rule zero (model/effort/context) — warning only: repos from before v0.17 lack it ----

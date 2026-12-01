@@ -20,6 +20,7 @@ export const METHOD_NOT_FOUND = -32601;
 const INVALID_REQUEST = -32600;
 const PARSE_ERROR = -32700;
 const INTERNAL_ERROR = -32603;
+const PROJECTLESS_TOOLS = ['projects', 'status'];
 const MARKER_LINE = /^SDD-BIND\s.+$/m;
 
 export const SERVER_INSTRUCTIONS = [
@@ -73,7 +74,7 @@ function invalidArguments(problems) {
 }
 
 export function createMcpServer({ projects, serverRoot, version = '0.0.0', log = () => undefined }) {
-  const serverCatalog = readCatalog(join(serverRoot, 'sdd', 'commands.json'));
+  const serverCatalog = serverRoot ? readCatalog(join(serverRoot, 'sdd', 'commands.json')) : { commands: [], problems: [], error: 'no project kit next to this server' };
   const ownTools = createOwnTools({ projects });
 
   const catalogOf = (project) => {
@@ -83,7 +84,11 @@ export function createMcpServer({ projects, serverRoot, version = '0.0.0', log =
     return chosen.commands;
   };
 
-  const toolsFor = (project) => [...catalogOf(project).map(toolOf), ...ownTools.map(toolOf)];
+  const toolsFor = (project) => {
+    const commands = catalogOf(project);
+    const own = project === null && commands.length === 0 ? ownTools.filter((tool) => PROJECTLESS_TOOLS.includes(tool.name)) : ownTools;
+    return [...commands.map(toolOf), ...own.map(toolOf)];
+  };
 
   const callOwn = async (tool, args) => {
     const problems = validateArguments(tool, args);

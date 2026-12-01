@@ -22,8 +22,24 @@
       "estimation_hours": 1.5,
       "story_points": 3,
       "depends_on": [],
-      "status": "pending",
-      "files": []
+      "status": "done",
+      "files": [
+        "apps/cli/templates/sdd/scripts/lib/mcp-machine.mjs",
+        "apps/cli/templates/sdd/scripts/lib/mcp-projects.mjs",
+        "apps/cli/templates/sdd/scripts/lib/mcp-server.mjs",
+        "apps/cli/templates/sdd/scripts/sdd-mcp.mjs"
+      ],
+      "usage": {
+        "provider_model": "claude/sonnet",
+        "effort": "high",
+        "agent": "implementor-back",
+        "tokens_in": 60627,
+        "tokens_out": 10699,
+        "tokens_total": 71326,
+        "approx": true,
+        "source": "agent-usage-notification",
+        "recorded_at": "2026-12-01"
+      }
     },
     {
       "id": "TASK-002",
@@ -36,8 +52,21 @@
       "depends_on": [
         "TASK-001"
       ],
-      "status": "pending",
-      "files": []
+      "status": "done",
+      "files": [
+        "apps/cli/templates/sdd/scripts/lib/mcp-user-harness.mjs"
+      ],
+      "usage": {
+        "provider_model": "claude/sonnet",
+        "effort": "high",
+        "agent": "implementor-back",
+        "tokens_in": 60627,
+        "tokens_out": 10699,
+        "tokens_total": 71326,
+        "approx": true,
+        "source": "agent-usage-notification",
+        "recorded_at": "2026-12-01"
+      }
     },
     {
       "id": "TASK-003",
@@ -50,8 +79,23 @@
       "depends_on": [
         "TASK-002"
       ],
-      "status": "pending",
-      "files": []
+      "status": "done",
+      "files": [
+        "apps/cli/templates/sdd/scripts/sdd-mcp-setup.mjs",
+        "apps/cli/templates/sdd/scripts/setup-agents.ps1",
+        "apps/cli/templates/sdd/scripts/setup-agents.sh"
+      ],
+      "usage": {
+        "provider_model": "claude/sonnet",
+        "effort": "high",
+        "agent": "implementor-back",
+        "tokens_in": 40418,
+        "tokens_out": 7133,
+        "tokens_total": 47551,
+        "approx": true,
+        "source": "agent-usage-notification",
+        "recorded_at": "2026-12-01"
+      }
     },
     {
       "id": "TASK-004",
@@ -64,8 +108,22 @@
       "depends_on": [
         "TASK-001"
       ],
-      "status": "pending",
-      "files": []
+      "status": "done",
+      "files": [
+        "apps/cli/templates/sdd/scripts/rule-zero-hook.mjs",
+        "apps/cli/templates/sdd/scripts/validate-sdd.mjs"
+      ],
+      "usage": {
+        "provider_model": "claude/sonnet",
+        "effort": "high",
+        "agent": "implementor-back",
+        "tokens_in": 20209,
+        "tokens_out": 3566,
+        "tokens_total": 23775,
+        "approx": true,
+        "source": "agent-usage-notification",
+        "recorded_at": "2026-12-01"
+      }
     },
     {
       "id": "TASK-005",
@@ -78,8 +136,26 @@
       "depends_on": [
         "TASK-003"
       ],
-      "status": "pending",
-      "files": []
+      "status": "done",
+      "files": [
+        "apps/cli/src/commands/__tests__/mcp-command.spec.ts",
+        "apps/cli/src/commands/mcp/index.ts",
+        "apps/cli/src/utils/mcp-machine.ts",
+        "apps/cli/src/cli.ts",
+        "apps/cli/src/commands/init.ts",
+        "apps/cli/src/commands/update/sdd.ts"
+      ],
+      "usage": {
+        "provider_model": "claude/sonnet",
+        "effort": "high",
+        "agent": "implementor-back",
+        "tokens_in": 40418,
+        "tokens_out": 7133,
+        "tokens_total": 47551,
+        "approx": true,
+        "source": "agent-usage-notification",
+        "recorded_at": "2026-12-01"
+      }
     },
     {
       "id": "TASK-006",
@@ -95,8 +171,32 @@
         "TASK-004",
         "TASK-005"
       ],
-      "status": "pending",
-      "files": []
+      "status": "done",
+      "files": [
+        "apps/cli/src/commands/__tests__/mcp-command.spec.ts",
+        "apps/cli/src/generators/__tests__/sdd-mcp-machine.integration.spec.ts",
+        "apps/cli/src/utils/__tests__/mcp-machine.spec.ts",
+        "apps/cli/src/generators/__tests__/sdd-mcp.integration.spec.ts",
+        "apps/cli/templates/sdd/README.md",
+        "apps/cli/templates/sdd/documentation/en/HOW-TO-USE-SDD.md",
+        "apps/cli/templates/sdd/documentation/en/README.md",
+        "apps/cli/templates/sdd/documentation/es/HOW-TO-USE-SDD.md",
+        "apps/cli/templates/sdd/documentation/es/README.md",
+        "apps/cli/vitest.config.ts",
+        "apps/documentation/src/data/content.en.ts",
+        "apps/documentation/src/data/content.ts"
+      ],
+      "usage": {
+        "provider_model": "claude/sonnet",
+        "effort": "high",
+        "agent": "implementor-back",
+        "tokens_in": 20209,
+        "tokens_out": 3566,
+        "tokens_total": 23775,
+        "approx": true,
+        "source": "agent-usage-notification",
+        "recorded_at": "2026-12-01"
+      }
     }
   ],
   "batches": [

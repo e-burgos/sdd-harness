@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createProjectResolver } from './lib/mcp-projects.mjs';
+import { createProjectResolver, isProjectRoot } from './lib/mcp-projects.mjs';
 import { createMcpServer, serveStdio } from './lib/mcp-server.mjs';
 
 const USAGE = `Usage: node sdd/scripts/sdd-mcp.mjs
@@ -18,15 +18,20 @@ const USAGE = `Usage: node sdd/scripts/sdd-mcp.mjs
 
 Exits 0 when the client closes stdin, 2 on a usage error.`;
 
-const SERVER_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
+const SERVER_ROOT = resolve(SCRIPT_DIR, '..', '..');
+const OWN_KIT = isProjectRoot(SERVER_ROOT) ? SERVER_ROOT : null;
 
-function kitVersion() {
+function readVersion(file) {
   try {
-    return JSON.parse(readFileSync(join(SERVER_ROOT, 'sdd', 'kit.json'), 'utf8')).kit_version ?? '0.0.0';
+    return JSON.parse(readFileSync(file, 'utf8')).kit_version ?? null;
   } catch {
-    return '0.0.0';
+    return null;
   }
 }
+
+const kitVersion = () =>
+  (OWN_KIT ? readVersion(join(OWN_KIT, 'sdd', 'kit.json')) : null) ?? readVersion(join(SCRIPT_DIR, 'server.json')) ?? '0.0.0';
 
 const logError = (message) => process.stderr.write(`[sdd-mcp] ${message}\n`);
 const args = process.argv.slice(2);
@@ -39,7 +44,7 @@ if (args.includes('--help') || args.includes('-h')) {
   logError(`unknown argument ${args[0]}\n${USAGE}`);
   process.exitCode = 2;
 } else {
-  const projects = createProjectResolver({ serverRoot: SERVER_ROOT });
-  const server = createMcpServer({ projects, serverRoot: SERVER_ROOT, version: kitVersion(), log: logError });
+  const projects = createProjectResolver({ serverRoot: OWN_KIT });
+  const server = createMcpServer({ projects, serverRoot: OWN_KIT, version: kitVersion(), log: logError });
   await serveStdio({ server, input: process.stdin, output: process.stdout });
 }

@@ -408,6 +408,19 @@ agente no arma flags por shell. Suma `sdd_projects`, `sdd_status` (estado en poc
 `sdd/tools.json → sdd_mcp`). Con el mod de Claude Code, `mcp__sdd__sdd_use|gate|fix_open` atan la
 sesión igual que el shell.
 
+**MCP en toda la máquina.** `pnpm sdd:mcp --install` (o `harness mcp install` desde cualquier carpeta)
+copia el servidor a `~/.sdd-harness/mcp/server/` y lo registra a nivel usuario como `sdd` en los arneses
+que haya en la máquina: Claude Code (`claude mcp add --scope user`), Gemini CLI y Antigravity
+(`~/.gemini/settings.json`), VS Code (`mcp.json` de usuario) y Codex CLI (`~/.codex/config.toml`), así el kit
+responde también fuera de un repo y entre proyectos (`~/.sdd-harness/projects.json`). `harness init` y
+`harness update sdd` lo preguntan una sola vez por máquina (solo con TTY y sin `-y`; la respuesta queda en
+`~/.sdd-harness/config.json`). Con la decisión `accepted`, `setup-agents` repara solo: sube el servidor si el
+del kit es más nuevo (nunca lo baja), re-registra donde falte y anota el proyecto. `pnpm sdd:mcp --status`
+(o `harness mcp status`) muestra decisión, versión, registro por arnés y si el servidor responde;
+`--uninstall` (o `harness mcp uninstall`) deshace todo lo de máquina. Nada de esto bloquea: un fallo deja un
+aviso de una línea y los `pnpm sdd:*` siguen funcionando. El hook de la regla cero muestra el estado en una
+línea al arrancar la sesión.
+
 **GitHub.** `harness github connect` crea el repo con tu `gh` (privado por defecto), sube el CI del
 kit (`.github/workflows/sdd-validate.yml`) y, solo si lo pedís (`--protect` o
 `harness github protect`), exige `sdd:validate` como check requerido. Con rama por ciclo (perfil

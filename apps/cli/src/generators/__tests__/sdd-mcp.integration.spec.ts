@@ -59,6 +59,8 @@ describe.skipIf(process.platform === 'win32')('sdd-mcp.mjs (integration)', () =>
         CLAUDE_PROJECT_DIR: '',
         GEMINI_PROJECT_DIR: '',
         HOME: home,
+        SDD_USER_HOME: home,
+        SDD_HARNESS_HOME: join(home, '.sdd-harness'),
         GIT_CONFIG_GLOBAL: '/dev/null',
         GIT_CONFIG_NOSYSTEM: '1',
         ...env,

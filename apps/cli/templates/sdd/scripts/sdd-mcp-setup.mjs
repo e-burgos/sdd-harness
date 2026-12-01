@@ -11,40 +11,88 @@ import {
   registrationStates,
   sddMcpEnabled,
 } from './lib/mcp-register.mjs';
+import {
+  DECISIONS,
+  installServer,
+  installedServer,
+  knownProjects,
+  machineHome,
+  machinePaths,
+  readMachineConfig,
+  recordProject,
+  removeServer,
+  setDecision,
+} from './lib/mcp-machine.mjs';
+import { makeContext, registerUser, unregisterUser, userStates } from './lib/mcp-user-harness.mjs';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const SCRIPTS_DIR = dirname(fileURLToPath(import.meta.url));
+const ROOT = resolve(SCRIPTS_DIR, '..', '..');
 const SERVER = join(ROOT, 'sdd', 'scripts', 'sdd-mcp.mjs');
 const TOOLS_FILE = join(ROOT, 'sdd', 'tools.json');
 const PROBE_TIMEOUT_MS = 5000;
 
-const USAGE = `Usage: pnpm sdd:mcp [--project] [--quiet]
-       pnpm sdd:mcp --status [--json]
+const USAGE = `Usage: pnpm sdd:mcp [--project] [--repair] [--quiet]
+       pnpm sdd:mcp --status [--machine] [--json]
        pnpm sdd:mcp --enable | --disable
+       pnpm sdd:mcp --install | --uninstall | --decision accepted|declined
 
   Registers (or removes) the "sdd" MCP server of the kit in this repo: .mcp.json (Claude Code),
   .vscode/mcp.json (Copilot) and .gemini/settings.json (Gemini CLI, Antigravity), all with
   \`node sdd/scripts/sdd-mcp.mjs\`. Idempotent; other entries and an own "sdd" entry are never touched.
   The switch is sdd/tools.json -> sdd_mcp.enabled (missing means on).
 
+  The machine install makes the kit available from any folder: it copies the server to
+  ~/.sdd-harness/mcp/server/ (SDD_HARNESS_HOME overrides the folder) and registers "sdd" at user level in
+  Claude Code (claude mcp add --scope user), Gemini CLI / Antigravity (~/.gemini/settings.json), VS Code
+  (user mcp.json) and Codex CLI (~/.codex/config.toml) - only in the ones present (SDD_USER_HOME overrides ~).
+
   --project   register or remove according to the switch (default; what setup:agents runs, never fails)
-  --status    switch, registration per file and a real initialize against the server (5 s)
+  --repair    after --project: with the machine decision "accepted", copy a newer server, re-register where it
+              is missing and record this project in ~/.sdd-harness/projects.json; otherwise do nothing
+  --install   decision accepted + copy the server + register at user level + record this project
+  --uninstall decision declined + remove the user-level entries and the copied server
+  --decision  store the machine decision (accepted | declined) without installing anything
+  --status    switch, registration per file, machine install, user-level registration per harness and a
+              real initialize against the servers (5 s)
+  --machine   with --status: only the machine and user parts (no repo needed)
   --enable    sdd_mcp.enabled = true, then register
   --disable   sdd_mcp.enabled = false, then remove the entries
   --quiet     print nothing unless something changed or cannot be done
   --json      structured output for --status
+  --kit-version <x>  kit version to record for a server copied from a folder without sdd/kit.json
 
-Exits 0 ok; --status exits 1 when the switch is on and the server does not answer; 2 on a usage error.`;
+Exits 0 ok; --status exits 1 when the server that should answer does not; 2 on a usage error.`;
 
-const FLAGS = new Set(['--project', '--status', '--enable', '--disable', '--quiet', '--json', '--help']);
-const args = process.argv.slice(2);
-const unknown = args.find((arg) => !FLAGS.has(arg));
-const has = (flag) => args.includes(flag);
+const SWITCHES = new Set([
+  '--project', '--status', '--enable', '--disable', '--quiet', '--json', '--help',
+  '--install', '--uninstall', '--repair', '--machine',
+]);
+const VALUE_FLAGS = new Set(['--decision', '--kit-version']);
+
+function parseArguments(argv) {
+  const flags = new Set();
+  const values = {};
+  let unknown = null;
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (SWITCHES.has(arg)) flags.add(arg);
+    else if (VALUE_FLAGS.has(arg) && index + 1 < argv.length) {
+      values[arg] = argv[index + 1];
+      index += 1;
+    } else unknown ??= arg;
+  }
+  return { flags, values, unknown };
+}
+
+const { flags, values, unknown } = parseArguments(process.argv.slice(2));
+const args = [...flags];
+const has = (flag) => flags.has(flag);
 const say = (line) => process.stdout.write(`${line}\n`);
 const warnLine = (line) => process.stderr.write(`[sdd-mcp-setup] ${line}\n`);
 
-function probeServer() {
+function probeServer(entry, cwd) {
   return new Promise((done) => {
-    const child = spawn(process.execPath, [SERVER], { cwd: ROOT, stdio: ['pipe', 'pipe', 'ignore'] });
+    const child = spawn(process.execPath, [entry], { cwd, stdio: ['pipe', 'pipe', 'ignore'] });
     const replies = new Map();
     const finish = (result) => {
       clearTimeout(timer);
@@ -95,24 +143,94 @@ function runProject(quiet) {
   reportOutcomes(applyRegistration(ROOT, sddMcpEnabled(doc)), quiet);
 }
 
+const PROJECT_ROOT_FILES = ['global.json', 'kit.json'];
+const isInstalledKit = () => PROJECT_ROOT_FILES.every((file) => existsSync(join(ROOT, 'sdd', file)));
+
+function reportUser(results, quiet) {
+  for (const { harness, state, detail, changed } of results) {
+    if (state === 'broken') warnLine(`user ${harness}: ${detail ?? 'could not register'}`);
+    else if (changed) say(`mcp user ${harness}: ${state === 'registered' ? 'registered' : 'removed'}`);
+    else if (!quiet) say(`mcp user ${harness}: ${state === 'absent' ? 'not on this machine' : state}`);
+  }
+}
+
+function installMachine(quiet) {
+  const home = machineHome();
+  const server = installServer(SCRIPTS_DIR, { home, kitVersion: values['--kit-version'] ?? null });
+  if (server.action !== 'kept' || !quiet) say(`mcp machine: server ${server.action} (v${server.version}, ${machinePaths(home).server})`);
+  reportUser(registerUser(makeContext()), quiet);
+  if (isInstalledKit()) recordProject(ROOT, { home });
+}
+
+function runInstall(quiet) {
+  setDecision(machineHome(), 'accepted');
+  installMachine(quiet);
+}
+
+function runUninstall(quiet) {
+  const home = machineHome();
+  reportUser(unregisterUser(makeContext()), quiet);
+  const removed = removeServer(home);
+  setDecision(home, 'declined');
+  if (removed || !quiet) say(`mcp machine: server ${removed ? 'removed' : 'was not installed'}; decision declined`);
+}
+
+function runRepair(quiet) {
+  const { decision } = readMachineConfig(machineHome());
+  if (decision === 'accepted') installMachine(quiet);
+  else if (!quiet) say(`mcp machine: decision ${decision ?? 'not taken yet'} - nothing to repair${decision === null ? ' (pnpm sdd:mcp --install)' : ''}`);
+}
+
+function runDecision() {
+  const decision = values['--decision'];
+  setDecision(machineHome(), decision);
+  say(`mcp machine: decision ${decision}`);
+}
+
+async function machineStatus() {
+  const home = machineHome();
+  const config = readMachineConfig(home);
+  const server = installedServer(home);
+  const probe = server.installed ? await probeServer(server.entry, home) : null;
+  return {
+    decision: config.decision,
+    server_version: server.version,
+    installed: server.installed,
+    responds: probe === null ? null : probe.ok,
+    ...(probe && !probe.ok ? { error: probe.error } : {}),
+  };
+}
+
 async function runStatus(asJson) {
+  const machineOnly = has('--machine');
   const { doc } = readToolsDocument(ROOT);
-  const enabled = sddMcpEnabled(doc);
-  const server = existsSync(SERVER) ? await probeServer() : { ok: false, error: 'sdd/scripts/sdd-mcp.mjs is missing' };
-  const status = { enabled, registered: registrationStates(ROOT), server };
+  const enabled = machineOnly ? null : sddMcpEnabled(doc);
+  const server = machineOnly ? null : existsSync(SERVER) ? await probeServer(SERVER, ROOT) : { ok: false, error: 'sdd/scripts/sdd-mcp.mjs is missing' };
+  const machine = await machineStatus();
+  const user = userStates(makeContext());
+  const projects = knownProjects(machineHome()).length;
+  const status = { ...(machineOnly ? {} : { enabled, registered: registrationStates(ROOT), server }), machine, user, projects };
   if (asJson) say(JSON.stringify(status, null, 2));
   else {
-    say(`sdd_mcp: ${enabled ? 'on' : 'off'}`);
-    for (const [file, state] of Object.entries(status.registered)) say(`  ${file}: ${state}`);
-    say(server.ok ? `server: ${server.name} ${server.version} · protocol ${server.protocolVersion} · ${server.tools} tools` : `server: ${server.error}`);
+    if (!machineOnly) {
+      say(`sdd_mcp: ${enabled ? 'on' : 'off'}`);
+      for (const [file, state] of Object.entries(status.registered)) say(`  ${file}: ${state}`);
+      say(server.ok ? `server: ${server.name} ${server.version} · protocol ${server.protocolVersion} · ${server.tools} tools` : `server: ${server.error}`);
+    }
+    const answers = machine.responds === null ? 'not installed' : machine.responds ? 'answers initialize' : `does not answer (${machine.error})`;
+    say(`machine: decision ${machine.decision ?? 'not taken yet'} · server ${machine.installed ? `v${machine.server_version ?? '?'}` : 'not installed'} · ${answers}`);
+    for (const { harness, state, detail } of user) say(`  user ${harness}: ${state}${detail ? ` (${detail})` : ''}`);
+    say(`projects known to the machine: ${projects}`);
   }
+  if (machineOnly) return machine.installed && !machine.responds ? 1 : 0;
   return enabled && !server.ok ? 1 : 0;
 }
 
 async function main() {
   if (has('--help')) return say(USAGE);
-  if (unknown) {
-    process.stderr.write(`unknown option ${unknown}\n${USAGE}\n`);
+  const badDecision = values['--decision'] !== undefined && !DECISIONS.includes(values['--decision']);
+  if (unknown || badDecision || (has('--install') && has('--uninstall'))) {
+    process.stderr.write(`${unknown ? `unknown option ${unknown}` : 'invalid options'}\n${USAGE}\n`);
     process.exitCode = 2;
     return;
   }
@@ -120,17 +238,22 @@ async function main() {
     process.exitCode = await runStatus(has('--json'));
     return;
   }
+  if (has('--uninstall')) return runUninstall(has('--quiet'));
+  if (has('--install')) return runInstall(has('--quiet'));
+  if (values['--decision'] !== undefined && !has('--repair') && !has('--project')) return runDecision();
+  if (values['--decision'] !== undefined) runDecision();
   if (has('--enable') || has('--disable')) {
     writeSwitch(has('--enable'));
     say(`tools.json: sdd_mcp.enabled = ${has('--enable')}`);
   }
   runProject(has('--quiet'));
+  if (has('--repair')) runRepair(has('--quiet'));
 }
 
 try {
   await main();
 } catch (error) {
-  if (has('--project') || args.length === 0 || has('--quiet')) warnLine(`skipped: ${error.message}`);
+  if (has('--project') || has('--repair') || args.length === 0 || has('--quiet')) warnLine(`skipped: ${error.message}`);
   else {
     process.stderr.write(`✗ ${error.message}\n`);
     process.exitCode = 1;

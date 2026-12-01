@@ -400,10 +400,11 @@ if ((Get-Command node -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPat
 }
 
 # MCP server of the kit: the "sdd" entry in .mcp.json, .vscode/mcp.json and .gemini/settings.json
-# while sdd/tools.json -> sdd_mcp is not off (never fatal).
+# while sdd/tools.json -> sdd_mcp is not off; --repair also refreshes the machine install and its
+# user-level registration, but only when the dev accepted it (~/.sdd-harness/config.json). Never fatal.
 $mcpScript = Join-Path $root "sdd\scripts\sdd-mcp-setup.mjs"
 if ((Get-Command node -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath $mcpScript)) {
-    try { & node $mcpScript --project --quiet } catch { Write-Host "! skipped         : sdd mcp - $($_.Exception.Message)" }
+    try { & node $mcpScript --project --repair --quiet } catch { Write-Host "! skipped         : sdd mcp - $($_.Exception.Message)" }
 }
 
 # The root instruction files are what every harness reads first. `harness configure sdd` removes

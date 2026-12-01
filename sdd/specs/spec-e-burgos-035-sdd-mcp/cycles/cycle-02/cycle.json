@@ -11,9 +11,9 @@
   "objectives": [
     "MCP sdd siempre disponible: instalación de máquina preguntada una vez, registro de usuario por arnés, registro de proyectos, chequeo y reparación automáticos y harness mcp (US-1, US-3, US-4)"
   ],
-  "status": "in-progress",
+  "status": "completed",
   "started_at": "2026-12-01",
-  "completed_at": null,
+  "completed_at": "2026-12-01",
   "documents": {
     "brief": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-02/brief.yaml",
     "functional": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-02/functional.md",
@@ -22,10 +22,175 @@
     "tasks": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-02/tasks.json"
   },
   "artifacts": [],
-  "metrics": null,
+  "metrics": {
+    "tasks_total": 6,
+    "tasks_completed": 6,
+    "story_points": 12,
+    "files_created": [
+      "apps/cli/src/commands/__tests__/mcp-command.spec.ts",
+      "apps/cli/src/commands/mcp/index.ts",
+      "apps/cli/src/generators/__tests__/sdd-mcp-machine.integration.spec.ts",
+      "apps/cli/src/utils/__tests__/mcp-machine.spec.ts",
+      "apps/cli/src/utils/mcp-machine.ts",
+      "apps/cli/templates/sdd/scripts/lib/mcp-machine.mjs",
+      "apps/cli/templates/sdd/scripts/lib/mcp-user-harness.mjs"
+    ],
+    "files_modified": [
+      "apps/cli/src/cli.ts",
+      "apps/cli/src/commands/init.ts",
+      "apps/cli/src/commands/update/sdd.ts",
+      "apps/cli/src/generators/__tests__/sdd-mcp.integration.spec.ts",
+      "apps/cli/templates/sdd/README.md",
+      "apps/cli/templates/sdd/documentation/en/HOW-TO-USE-SDD.md",
+      "apps/cli/templates/sdd/documentation/en/README.md",
+      "apps/cli/templates/sdd/documentation/es/HOW-TO-USE-SDD.md",
+      "apps/cli/templates/sdd/documentation/es/README.md",
+      "apps/cli/templates/sdd/scripts/lib/mcp-projects.mjs",
+      "apps/cli/templates/sdd/scripts/lib/mcp-server.mjs",
+      "apps/cli/templates/sdd/scripts/rule-zero-hook.mjs",
+      "apps/cli/templates/sdd/scripts/sdd-mcp-setup.mjs",
+      "apps/cli/templates/sdd/scripts/sdd-mcp.mjs",
+      "apps/cli/templates/sdd/scripts/setup-agents.ps1",
+      "apps/cli/templates/sdd/scripts/setup-agents.sh",
+      "apps/cli/templates/sdd/scripts/validate-sdd.mjs",
+      "apps/cli/vitest.config.ts",
+      "apps/documentation/src/data/content.en.ts",
+      "apps/documentation/src/data/content.ts"
+    ],
+    "files_deleted": [],
+    "usage": {
+      "tokens_in": 310508,
+      "tokens_out": 54796,
+      "approx": true,
+      "source": "declared-estimate",
+      "by_tier": {
+        "claude/opus": {
+          "tokens_in": 68000,
+          "tokens_out": 12000,
+          "approx": true,
+          "source": "declared-estimate"
+        },
+        "claude/sonnet": {
+          "tokens_in": 242508,
+          "tokens_out": 42796,
+          "approx": true,
+          "source": "agent-usage-notification"
+        }
+      },
+      "by_agent": [
+        {
+          "agent": "orchestrator",
+          "label": "solo: brief, functional, planner, architect y revisión con HOME temporal",
+          "provider_model": "claude/opus",
+          "effort": "high",
+          "tokens_in": 68000,
+          "tokens_out": 12000,
+          "tokens_total": 80000,
+          "source": "declared-estimate",
+          "approx": true,
+          "recorded_at": "2026-12-01"
+        },
+        {
+          "agent": "implementor-back",
+          "label": "TASK-001 lib/mcp-machine.mjs: rutas de máquina, decisión, copia versionada del servidor y registro de proyectos",
+          "provider_model": "claude/sonnet",
+          "effort": "high",
+          "tokens_in": 60627,
+          "tokens_out": 10699,
+          "tokens_total": 71326,
+          "source": "agent-usage-notification",
+          "approx": true,
+          "recorded_at": "2026-12-01"
+        },
+        {
+          "agent": "implementor-back",
+          "label": "TASK-002 lib/mcp-user-harness.mjs: registro a nivel usuario en Claude Code, Gemini, VS Code y Codex",
+          "provider_model": "claude/sonnet",
+          "effort": "high",
+          "tokens_in": 60627,
+          "tokens_out": 10699,
+          "tokens_total": 71326,
+          "source": "agent-usage-notification",
+          "approx": true,
+          "recorded_at": "2026-12-01"
+        },
+        {
+          "agent": "implementor-back",
+          "label": "TASK-003 sdd-mcp-setup.mjs: install, uninstall, repair, decision y status; setup-agents repara",
+          "provider_model": "claude/sonnet",
+          "effort": "high",
+          "tokens_in": 40418,
+          "tokens_out": 7133,
+          "tokens_total": 47551,
+          "source": "agent-usage-notification",
+          "approx": true,
+          "recorded_at": "2026-12-01"
+        },
+        {
+          "agent": "implementor-back",
+          "label": "TASK-004 Hook de la regla cero con estado del MCP y aviso de sdd:validate",
+          "provider_model": "claude/sonnet",
+          "effort": "high",
+          "tokens_in": 20209,
+          "tokens_out": 3566,
+          "tokens_total": 23775,
+          "source": "agent-usage-notification",
+          "approx": true,
+          "recorded_at": "2026-12-01"
+        },
+        {
+          "agent": "implementor-back",
+          "label": "TASK-005 CLI: harness mcp install|status|uninstall y pregunta única en init/update",
+          "provider_model": "claude/sonnet",
+          "effort": "high",
+          "tokens_in": 40418,
+          "tokens_out": 7133,
+          "tokens_total": 47551,
+          "source": "agent-usage-notification",
+          "approx": true,
+          "recorded_at": "2026-12-01"
+        },
+        {
+          "agent": "implementor-back",
+          "label": "TASK-006 Integración con HOME temporal, docs y cierre",
+          "provider_model": "claude/sonnet",
+          "effort": "high",
+          "tokens_in": 20209,
+          "tokens_out": 3566,
+          "tokens_total": 23775,
+          "source": "agent-usage-notification",
+          "approx": true,
+          "recorded_at": "2026-12-01"
+        }
+      ]
+    },
+    "tasks_skipped": 0
+  },
   "tables_created": [],
   "endpoints_implemented": [],
   "components_created": [],
-  "issues_found": [],
-  "reviewer_report": null
+  "issues_found": [
+    "Las plantillas empaquetadas tienen global.json pero no kit.json: recordProject solo registra repos con kit.json",
+    "La copia de máquina no tiene repo propio: server.json lleva su versión y sin proyecto resoluble expone solo sdd_projects y sdd_status",
+    "La suite entera corre con SDD_HARNESS_HOME/SDD_USER_HOME en tmpdir (vitest.config.ts) para que ningún spec toque el home real"
+  ],
+  "reviewer_report": {
+    "approved": true,
+    "date": "2026-12-01",
+    "ca_results": {
+      "CA-3.1": "PASS - --install con HOME temporal: servidor en machine/mcp/server, registro en claude (falso), gemini y codex; vscode ausente saltado",
+      "CA-3.2": "PASS - pregunta única con TTY y decisión nula (mock de @clack/prompts); update sdd -y real en este repo no preguntó ni tocó la máquina",
+      "CA-3.3": "PASS - setup-agents repara un arnés borrado y actualiza el servidor sin bajar de versión (integración)",
+      "CA-3.4": "PASS - --status con proyecto, máquina, usuario por arnés y proyectos conocidos",
+      "CA-3.5": "PASS - fallo de registro no bloquea (integración)",
+      "CA-4.4": "PASS - servidor de máquina lista studio-034 desde /tmp vía projects.json",
+      "CA-1.1": "PASS - hook agrega «MCP sdd: proyecto ✓ · máquina ✓ v0.25.1 · playbooks: skill sdd-kit» leyendo solo archivos",
+      "CA-1.2": "PASS - sdd:validate avisa sin registro de proyecto (integración)"
+    },
+    "tests": {
+      "apps/cli": "typecheck + 1234 tests (11 skipped) + build; documentation build"
+    },
+    "notes": "Home real del dev verificado sin cambios (mtimes de ~/.sdd-harness, ~/.gemini/settings.json, ~/.codex/config.toml y mcp.json de VS Code; sin entrada sdd de usuario en ~/.claude.json).",
+    "follow_ups": []
+  }
 }

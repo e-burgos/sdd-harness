@@ -8,6 +8,7 @@ import { configCommand } from './commands/config/index.js';
 import { updateCommand } from './commands/update/index.js';
 import { infoCommand } from './commands/info.js';
 import { githubCommand } from './commands/github/index.js';
+import { mcpCommand } from './commands/mcp/index.js';
 
 const main = defineCommand({
   meta: {
@@ -24,6 +25,7 @@ const main = defineCommand({
     update: updateCommand,
     info: infoCommand,
     github: githubCommand,
+    mcp: mcpCommand,
   },
 });
 

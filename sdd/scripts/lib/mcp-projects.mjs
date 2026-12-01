@@ -1,8 +1,7 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { knownProjects, machineHome } from './mcp-machine.mjs';
 
-export const MACHINE_REGISTRY = ['.sdd-harness', 'projects.json'];
 export const INVALID_PARAMS = -32602;
 
 export class McpError extends Error {
@@ -50,12 +49,10 @@ export function projectInfo(root) {
   };
 }
 
-function machineRoots(home) {
-  const doc = readJson(join(home, ...MACHINE_REGISTRY));
-  const entries = Array.isArray(doc) ? doc : Array.isArray(doc?.projects) ? doc.projects : [];
-  return entries
-    .map((entry) => (typeof entry === 'string' ? entry : (entry?.path ?? entry?.root)))
-    .filter((path) => typeof path === 'string' && isAbsolute(path) && isProjectRoot(path))
+function machineRoots(machine) {
+  return knownProjects(machine)
+    .map((entry) => entry.path)
+    .filter(isProjectRoot)
     .map(canonical);
 }
 
@@ -65,7 +62,7 @@ function describeKnown(infos) {
   return infos.length === 0 ? 'none' : infos.map((info) => `${info.name} (${info.path})`).join('; ');
 }
 
-export function createProjectResolver({ env = process.env, cwd = process.cwd(), serverRoot = null, home = homedir() } = {}) {
+export function createProjectResolver({ env = process.env, cwd = process.cwd(), serverRoot = null, machine = machineHome(env) } = {}) {
   const sessionRoots = () =>
     unique(
       [env.CLAUDE_PROJECT_DIR, env.GEMINI_PROJECT_DIR, cwd, serverRoot]
@@ -76,10 +73,10 @@ export function createProjectResolver({ env = process.env, cwd = process.cwd(), 
 
   const known = () => {
     const session = sessionRoots();
-    const machine = machineRoots(home).filter((root) => !session.includes(root));
+    const registered = machineRoots(machine).filter((root) => !session.includes(root));
     return [
       ...session.map((root) => ({ ...projectInfo(root), source: 'session' })),
-      ...machine.map((root) => ({ ...projectInfo(root), source: 'machine' })),
+      ...registered.map((root) => ({ ...projectInfo(root), source: 'machine' })),
     ];
   };
 

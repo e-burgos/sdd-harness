@@ -208,7 +208,8 @@ del kit unen los registros por id (`pnpm sdd:merge-drivers` los registra; `setup
 sesión; `pnpm sdd:fix close <FIX-id> --files … --tokens … --model … --effort … --agent …` lo cierra.
 **Sin armar flags por shell:** el servidor MCP `sdd` (registrado por `setup-agents`; `pnpm sdd:mcp --status`
 lo verifica) ofrece esos mismos comandos como tools tipadas (`sdd_fix_open`, `sdd_task_done`…) más
-`sdd_status` y `sdd_context`.
+`sdd_status` y `sdd_context`. `pnpm sdd:mcp --install` (o `harness mcp install`) lo deja disponible en toda
+la máquina, a nivel usuario.
 
 **Proyecto en GitHub.** Con `gh` instalado y autenticado, `harness github connect` crea el repo,
 sube el CI del kit y deja `origin`; `--protect` (o `harness github protect`) exige `sdd:validate`.

@@ -209,7 +209,8 @@ binds the session; `pnpm sdd:fix close <FIX-id> --files … --tokens … --model
 closes it.
 **No flags built by shell:** the `sdd` MCP server (registered by `setup-agents`; `pnpm sdd:mcp --status`
 checks it) offers those same commands as typed tools (`sdd_fix_open`, `sdd_task_done`…) plus
-`sdd_status` and `sdd_context`.
+`sdd_status` and `sdd_context`. `pnpm sdd:mcp --install` (or `harness mcp install`) makes it available
+machine-wide, at user level.
 
 **Project on GitHub.** With `gh` installed and logged in, `harness github connect` creates the repo,
 pushes the kit CI and sets `origin`; `--protect` (or `harness github protect`) requires
