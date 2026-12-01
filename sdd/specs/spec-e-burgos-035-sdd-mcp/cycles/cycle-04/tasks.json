@@ -1,0 +1,110 @@
+{
+  "$schema": "../../../../schemas/cycle-tasks.schema.json",
+  "spec": "spec-e-burgos-035-sdd-mcp",
+  "cycle": 4,
+  "module": "sdd-mcp",
+  "apps": [
+    "libs/studio-protocol",
+    "apps/studio-bridge",
+    "apps/studio"
+  ],
+  "flow": "full",
+  "user_stories_generated": true,
+  "prerequisites": {
+    "tasks_generated": true
+  },
+  "tasks": [
+    {
+      "id": "TASK-001",
+      "title": "Protocolo: kit.mcp.*, KitMcpStatus y feature kit-mcp",
+      "user_stories": [
+        "US-3",
+        "US-7"
+      ],
+      "estimation_hours": 1,
+      "story_points": 2,
+      "depends_on": [],
+      "status": "pending",
+      "files": []
+    },
+    {
+      "id": "TASK-002",
+      "title": "Puente: servidor sdd en los turnos, prefijo, ataduras y permisos MCP, handlers kit.mcp.* y contrato con el catálogo",
+      "user_stories": [
+        "US-1",
+        "US-7"
+      ],
+      "estimation_hours": 2.5,
+      "story_points": 5,
+      "depends_on": [
+        "TASK-001"
+      ],
+      "status": "pending",
+      "files": []
+    },
+    {
+      "id": "TASK-003",
+      "title": "Web: sección MCP en Kit y pregunta única de máquina",
+      "user_stories": [
+        "US-3"
+      ],
+      "estimation_hours": 1.5,
+      "story_points": 3,
+      "depends_on": [
+        "TASK-002"
+      ],
+      "status": "pending",
+      "files": []
+    },
+    {
+      "id": "TASK-004",
+      "title": "Verificación real en navegador y turno real, y cierre",
+      "user_stories": [
+        "US-1",
+        "US-3",
+        "US-7"
+      ],
+      "estimation_hours": 1,
+      "story_points": 2,
+      "depends_on": [
+        "TASK-003"
+      ],
+      "status": "pending",
+      "files": []
+    }
+  ],
+  "batches": [
+    {
+      "id": "B-01",
+      "app": "apps/studio-bridge",
+      "tasks": [
+        "TASK-001",
+        "TASK-002"
+      ],
+      "depends_on": [],
+      "role": "implementor-back"
+    },
+    {
+      "id": "B-02",
+      "app": "apps/studio",
+      "tasks": [
+        "TASK-003"
+      ],
+      "depends_on": [
+        "B-01"
+      ],
+      "role": "implementor-front"
+    },
+    {
+      "id": "B-03",
+      "app": "apps/studio",
+      "tasks": [
+        "TASK-004"
+      ],
+      "depends_on": [
+        "B-02"
+      ],
+      "role": "reviewer"
+    }
+  ]
+}

@@ -653,6 +653,18 @@
           "status": "completed",
           "tasks_total": 5,
           "tasks_done": 5
+        },
+        "cycle-04": {
+          "file": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-04/tasks.json",
+          "module": "sdd-mcp",
+          "apps": [
+            "libs/studio-protocol",
+            "apps/studio-bridge",
+            "apps/studio"
+          ],
+          "status": "in-progress",
+          "tasks_total": 4,
+          "tasks_done": 0
         }
       }
     }

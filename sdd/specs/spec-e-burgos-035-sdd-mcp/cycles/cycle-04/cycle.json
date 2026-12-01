@@ -1,0 +1,33 @@
+{
+  "$schema": "../../../../schemas/cycle.schema.json",
+  "cycle": 4,
+  "module": "sdd-mcp",
+  "spec": "spec-e-burgos-035-sdd-mcp",
+  "apps": [
+    "libs/studio-protocol",
+    "apps/studio-bridge",
+    "apps/studio"
+  ],
+  "phase": "studio-on-mcp",
+  "flow": "full",
+  "objectives": [
+    "Studio sobre el mismo MCP sdd: servidor y anuncio en los agentes del puente, ataduras y permisos MCP, estado e instalación desde Kit y contrato con el catálogo (US-1, US-3, US-7)"
+  ],
+  "status": "in-progress",
+  "started_at": "2026-12-01",
+  "completed_at": null,
+  "documents": {
+    "brief": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-04/brief.yaml",
+    "functional": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-04/functional.md",
+    "planner": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-04/planner.md",
+    "architect": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-04/architect.md",
+    "tasks": "sdd/specs/spec-e-burgos-035-sdd-mcp/cycles/cycle-04/tasks.json"
+  },
+  "artifacts": [],
+  "metrics": null,
+  "tables_created": [],
+  "endpoints_implemented": [],
+  "components_created": [],
+  "issues_found": [],
+  "reviewer_report": null
+}
