@@ -5,6 +5,25 @@ All notable changes to `@e-burgos/sdd-harness` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.25.1] - 2026-12-01
+
+### Changed
+- `sdd:validate` deja de repetir avisos que no piden acción (FIX-e-burgos-020): el de ciclo `lite`
+  que creó tablas o endpoints calla si la sección de decisiones técnicas de su `plan.md` los nombra;
+  el de bloque con más de 4 tasks / 12 SP no sale para ciclos cerrados; el umbral del journal es una
+  línea `ℹ` fuera de los avisos y vuelve a ser aviso solo con `pnpm sdd:validate --closing` (lo que
+  corre quien cierra un ciclo o fix).
+
+### Added
+- Formato canónico verificable de los registros (FIX-e-burgos-021): `pnpm sdd:format` (y
+  `--check`) los reescribe como `JSON.stringify(doc, null, 2)`; `sdd:validate` avisa en una línea
+  si alguno no lo está; en repos con prettier, la instalación y el update suman `sdd/**/*.json` al
+  `.prettierignore` raíz.
+- `sdd:verify --maxWorkers N` (FIX-e-burgos-022), con tope por defecto en
+  `sdd/global.json → verify.max_workers` (si falta, la mitad de los núcleos): se aplica con el marcador
+  `{max_workers}`, a `vitest`/`jest` invocados directo y como `--parallel` a `nx run-many|affected`;
+  los comandos que no se pueden acotar se listan en un aviso.
+
 ## [0.25.0] - 2026-12-01
 
 ### Added

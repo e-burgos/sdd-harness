@@ -3,7 +3,7 @@
 // Exits 0 ok/reused, 1 a command failed, 2 usage, 3 no entry or empty level, 75 lease not obtained.
 import { spawn, spawnSync } from 'node:child_process';
 import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { availableParallelism, cpus, tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -21,18 +21,23 @@ import {
   hasFilesPlaceholder,
   inferEntry,
   isStandaloneTool,
+  limitCommands,
   logicalIdsOf,
   nonSddPaths,
   normalizeCycleId,
   parseFilesOption,
+  parseMaxWorkers,
   parseStatusZ,
   pickReusableCandidates,
   resolveEntryId,
+  resolveMaxWorkers,
   resultFileName,
   selectCycle,
   tailOf,
   unsafeFileName,
   whyNoEntry,
+  workersAdvice,
+  workersEnv,
 } from './lib/verify.mjs';
 import {
   LEASE_DEFAULT_WAIT_S,
@@ -46,11 +51,11 @@ import {
 const SDD = resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const REPO = resolve(SDD, '..');
 const VERIFY_FILE = join(SDD, 'verify.json');
-const VALUE_FLAGS = new Set(['files', 'unit', 'spec', 'cycle', 'wait']);
+const VALUE_FLAGS = new Set(['files', 'unit', 'spec', 'cycle', 'wait', 'maxWorkers', 'max-workers']);
 const BOOLEAN_FLAGS = new Set(['reuse', 'verbose', 'json', 'init', 'help']);
 
-const USAGE = `Usage: pnpm sdd:verify <app> quick [--files a,b] [--unit TASK-NNN]
-       pnpm sdd:verify <app> full  [--unit B-NN] [--reuse] [--wait <seconds>]
+const USAGE = `Usage: pnpm sdd:verify <app> quick [--files a,b] [--unit TASK-NNN] [--maxWorkers N]
+       pnpm sdd:verify <app> full  [--unit B-NN] [--reuse] [--wait <seconds>] [--maxWorkers N]
        pnpm sdd:verify --init
 
   <app>      logical id (apps/billing-api) or bare name when unique
@@ -58,6 +63,11 @@ const USAGE = `Usage: pnpm sdd:verify <app> quick [--files a,b] [--unit TASK-NNN
   full       per-block commands; full_exclusive entries take the machine lease
   --reuse    (full) reuse a green full result when only sdd/ changed since its commit
   --spec <spec-id|slug> --cycle cycle-XX   pick the cycle that stores the result
+  --maxWorkers N   cap on parallel workers (also --max-workers); precedence: flag, then
+             sdd/global.json verify.max_workers, then half of the CPUs. Per command: {max_workers}
+             is replaced; vitest/jest get --maxWorkers=N; nx run-many|affected get --parallel=N;
+             any other command is left alone and listed in one warning. Children also receive
+             SDD_MAX_WORKERS and NX_PARALLEL. The cap is printed and saved as max_workers.
   --verbose  stream the full output   --json  print only the result object
   --init     seed sdd/verify.json for subprojects without an entry
 
@@ -241,12 +251,12 @@ function installSignalHandlers() {
   }
 }
 
-function runCommand(command, logPath) {
+function runCommand(command, logPath, env) {
   return new Promise((resolveRun) => {
     const started = Date.now();
     const log = createWriteStream(logPath);
     let tail = '';
-    const child = spawn(command, { shell: true, cwd: REPO, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(command, { shell: true, cwd: REPO, env, stdio: ['ignore', 'pipe', 'pipe'] });
     activeChild = child;
     const collect = (sink) => (chunk) => {
       log.write(chunk);
@@ -271,7 +281,7 @@ function runCommand(command, logPath) {
   });
 }
 
-async function runLevel({ commands, files, logDir, label }) {
+async function runLevel({ commands, files, logDir, label, env }) {
   const results = [];
   for (const [index, template] of commands.entries()) {
     const expanded = expandFiles(template, files);
@@ -281,7 +291,7 @@ async function runLevel({ commands, files, logDir, label }) {
       continue;
     }
     const logPath = join(logDir, `${label}-${index + 1}.log`);
-    const outcome = await runCommand(expanded, logPath);
+    const outcome = await runCommand(expanded, logPath, env);
     const result = { command: expanded, exit_code: outcome.exit_code, duration_ms: outcome.duration_ms, skipped: false };
     results.push(result);
     say(commandLine(result));
@@ -354,6 +364,16 @@ function initEntries() {
   else say('nothing to add');
 }
 
+function effectiveMaxWorkers() {
+  const configured = readJson(join(SDD, 'global.json'))?.verify?.max_workers;
+  const flag = options.maxWorkers ?? options['max-workers'];
+  if (flag !== undefined && parseMaxWorkers(flag) === null) {
+    fail(2, `invalid --maxWorkers "${flag}" — use an integer >= 1`);
+  }
+  const cpuCount = typeof availableParallelism === 'function' ? availableParallelism() : cpus().length;
+  return resolveMaxWorkers({ flag, configured, cpuCount });
+}
+
 function resolveLevelCommands(config, appId, level) {
   const commands = config[appId]?.[level] ?? [];
   if (commands.length === 0) {
@@ -388,7 +408,10 @@ async function main() {
     fail(3, `no entry for "${appQuery}" in sdd/verify.json (${appIdsOf(config).join(', ') || 'empty'}) — run: pnpm sdd:verify --init`);
   }
   const appId = entryRef.id;
-  const commands = resolveLevelCommands(config, appId, level);
+  const declared = resolveLevelCommands(config, appId, level);
+  const workers = effectiveMaxWorkers();
+  const limited = limitCommands(declared, workers.value);
+  const commands = limited.commands;
 
   const files = parseFilesOption(options.files);
   const unsafe = commands.some(hasFilesPlaceholder) ? unsafeFileName(files) : null;
@@ -399,6 +422,8 @@ async function main() {
     if (reason === 'ambiguous') fail(2, `--spec/--cycle is ambiguous: ${candidates.join(', ')} — narrow it with --spec <spec-id> --cycle cycle-XX`);
     fail(2, `no cycle matches --spec/--cycle (${reason})`);
   }
+  say(`max workers: ${workers.value} (${workers.source})`);
+  if (limited.unlimited.length) say(workersAdvice(limited.unlimited));
   if (!cycle) say(`⚠ no cycle resolved (${reason}) — result will not be persisted`);
   const verifyRoot = cycle ? join(cycle.dir, 'artifacts', 'verify') : null;
   const verifyDir = verifyRoot ? join(verifyRoot, appDirName(appId)) : null;
@@ -427,6 +452,7 @@ async function main() {
     files,
     logDir,
     label: `${unit ?? 'cycle'}-${level}`,
+    env: { ...process.env, ...workersEnv(workers.value) },
   });
   const result = buildResult({
     app: appId,
@@ -437,6 +463,7 @@ async function main() {
     startedAt,
     durationMs: Date.now() - started,
     commands: results,
+    maxWorkers: workers.value,
   });
   let persistedAt = null;
   if (verifyDir) {

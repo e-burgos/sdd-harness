@@ -35,8 +35,8 @@ cierra deja el contexto actualizado ANTES de escribir `status: "completed"`:
 2. `sdd/context/constitution.md` → solo la fila del subproyecto en la tabla-snapshot.
 3. `sdd/context/context_prompt.md` → fila nueva solo si se creó una app/lib/tool.
 
-`cycle.json` **no puede quedar `completed`** con el contexto desactualizado; `pnpm sdd:validate`
-exige el fragmento del ciclo. El `cycle.json` se crea al **iniciar** (`status: "in-progress"`,
+`cycle.json` **no puede quedar `completed`** con el contexto desactualizado; `pnpm sdd:validate --closing`
+(el que corrés al cerrar un ciclo o fix) exige el fragmento del ciclo y vuelve a avisar si el journal pide destilado. El `cycle.json` se crea al **iniciar** (`status: "in-progress"`,
 orquestador) y solo el reviewer lo pasa a `"completed"`. Reglas completas:
 `sdd/dual-harness/rules/sdd-gates.md` y `sdd/agents/sdd-reviewer.agent.md`.
 

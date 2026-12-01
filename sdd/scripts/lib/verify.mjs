@@ -43,6 +43,66 @@ export function expandFiles(command, files, platform = process.platform) {
   return command.split('{files}').join(joined);
 }
 
+export const MAX_WORKERS_PLACEHOLDER = '{max_workers}';
+
+export function parseMaxWorkers(raw) {
+  const value = Number(raw);
+  return Number.isInteger(value) && value >= 1 ? value : null;
+}
+
+export function defaultMaxWorkers(cpuCount) {
+  return Math.max(1, Math.floor(cpuCount / 2));
+}
+
+export function resolveMaxWorkers({ flag, configured, cpuCount }) {
+  const fromFlag = parseMaxWorkers(flag);
+  if (fromFlag !== null) return { value: fromFlag, source: 'flag' };
+  const fromConfig = parseMaxWorkers(configured);
+  if (fromConfig !== null) return { value: fromConfig, source: 'global.json' };
+  return { value: defaultMaxWorkers(cpuCount), source: 'default' };
+}
+
+const SEGMENT_SEPARATOR_RE = /(\s*(?:&&|\|\||;)\s*)/;
+const TEST_RUNNER_RE = /(?:^|[\s/(])(?:vitest|jest)(?=$|[\s)])/;
+const NX_FANOUT_RE = /(?:^|[\s/(])nx\s+(?:run-many|affected)(?=$|\s)/;
+const WORKERS_FLAG_RE = /--max-?workers\b/i;
+const PARALLEL_FLAG_RE = /--parallel\b/;
+
+function limitSegment(segment, workers) {
+  if (TEST_RUNNER_RE.test(segment) && !WORKERS_FLAG_RE.test(segment)) {
+    return { text: `${segment.trimEnd()} --maxWorkers=${workers}`, handled: true };
+  }
+  if (NX_FANOUT_RE.test(segment) && !PARALLEL_FLAG_RE.test(segment)) {
+    return { text: `${segment.trimEnd()} --parallel=${workers}`, handled: true };
+  }
+  const alreadyLimited = (TEST_RUNNER_RE.test(segment) && WORKERS_FLAG_RE.test(segment)) || (NX_FANOUT_RE.test(segment) && PARALLEL_FLAG_RE.test(segment));
+  return { text: segment, handled: alreadyLimited };
+}
+
+export function applyMaxWorkers(command, workers) {
+  if (command.includes(MAX_WORKERS_PLACEHOLDER)) {
+    return { command: command.split(MAX_WORKERS_PLACEHOLDER).join(String(workers)), limited: true };
+  }
+  const parts = command.split(SEGMENT_SEPARATOR_RE);
+  const limited = parts.map((part, index) => (index % 2 === 0 ? limitSegment(part, workers) : { text: part, handled: false }));
+  return { command: limited.map((part) => part.text).join(''), limited: limited.some((part) => part.handled) };
+}
+
+export function limitCommands(commands, workers) {
+  const applied = commands.map((command) => applyMaxWorkers(command, workers));
+  return {
+    commands: applied.map((entry) => entry.command),
+    unlimited: commands.filter((_, index) => !applied[index].limited),
+  };
+}
+
+export const workersAdvice = (unlimited) =>
+  `⚠ max workers not applied to: ${unlimited.join(' · ')} — add ${MAX_WORKERS_PLACEHOLDER} (e.g. --maxWorkers=${MAX_WORKERS_PLACEHOLDER})`;
+
+export function workersEnv(workers) {
+  return { SDD_MAX_WORKERS: String(workers), NX_PARALLEL: String(workers) };
+}
+
 export function parseFilesOption(raw) {
   if (!raw) return [];
   return raw
@@ -98,7 +158,7 @@ export const appDirName = (app) => app.replace(/\//g, '-');
 
 export const allSkipped = (commands) => commands.length > 0 && commands.every((command) => command.skipped);
 
-export function buildResult({ app, level, unit, commit, dirty, startedAt, durationMs, commands }) {
+export function buildResult({ app, level, unit, commit, dirty, startedAt, durationMs, commands, maxWorkers }) {
   return {
     app,
     level,
@@ -108,6 +168,7 @@ export function buildResult({ app, level, unit, commit, dirty, startedAt, durati
     dirty,
     started_at: startedAt,
     duration_ms: durationMs,
+    ...(maxWorkers === undefined ? {} : { max_workers: maxWorkers }),
     commands,
   };
 }

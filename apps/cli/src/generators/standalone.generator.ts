@@ -7,6 +7,7 @@ import { initGitRepo } from "../utils/git.js";
 import { logger } from "../utils/logger.js";
 import { generateDockerCompose, writeEnvExample } from "./docker.generator.js";
 import { generateSDD, ensureHarnessPackageJson, seedVerifyEntries } from "./sdd.generator.js";
+import { ensurePrettierIgnore } from "./prettier-ignore.generator.js";
 import type { SddProfile } from "./sdd.generator.js";
 import { seedModules } from "./spec.generator.js";
 import {
@@ -88,6 +89,7 @@ export async function generateStandalone(
 
   logger.step("Registering SDD harness scripts in package.json...");
   await ensureHarnessPackageJson(root, opts.projectName);
+  await ensurePrettierIgnore(root);
 
   // --ignore-workspace: un repo standalone no trae pnpm-workspace.yaml, así que si se genera
   // dentro de otro workspace pnpm (p. ej. examples/ de este mismo repo) pnpm instalaría en el

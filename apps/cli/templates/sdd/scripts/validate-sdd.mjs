@@ -17,6 +17,8 @@ import {
   registryItems,
   usageProblems,
 } from './lib/reservations.mjs';
+import { isCanonicalJson } from './lib/registry-format.mjs';
+import { listRegistryFiles } from './lib/registry-files.mjs';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 
@@ -56,6 +58,8 @@ const warn = (file, msg) => warnings.push(`${file}: ${msg}`);
 function loadJson(path) {
   return JSON.parse(readFileSync(path, 'utf8').replace(/^﻿/, ''));
 }
+
+const CLOSING = process.argv.includes('--closing');
 
 const sample = (files) =>
   files.slice(0, 3).join(', ') + (files.length > 3 ? `, +${files.length - 3} more` : '');
@@ -123,6 +127,31 @@ const cycles = new Map(
 const cycleTasks = new Map(
   cycleTasksFiles.map((f) => [f, validate(f, 'cycle-tasks.schema.json')]),
 );
+
+const TECH_DECISIONS_HEADING_RE = /^#{1,6}\s+(decisiones t[eé]cnicas|technical decisions)\b.*$/im;
+
+function technicalDecisionsSection(markdown) {
+  const heading = TECH_DECISIONS_HEADING_RE.exec(markdown);
+  if (!heading) return '';
+  const rest = markdown.slice(heading.index + heading[0].length);
+  const next = /^#{1,6}\s/m.exec(rest);
+  return (next ? rest.slice(0, next.index) : rest).trim();
+}
+
+function growthNames(items) {
+  return (items ?? [])
+    .map((item) => (typeof item === 'string' ? item : (item?.id ?? item?.name)))
+    .filter((name) => typeof name === 'string' && name.length > 0);
+}
+
+function planJustifiesGrowth(cycleDir, cycle) {
+  const planPath = join(cycleDir, 'plan.md');
+  if (!existsSync(planPath)) return false;
+  const section = technicalDecisionsSection(readFileSync(planPath, 'utf8')).toLowerCase();
+  if (!section) return false;
+  const names = [...growthNames(cycle.tables_created), ...growthNames(cycle.endpoints_implemented)];
+  return names.some((name) => section.includes(name.toLowerCase()));
+}
 
 // ---- 2. Per-cycle task rules ----
 // reduced (refactor without stories) and lite (single actor, plan.md) may leave user_stories empty.
@@ -377,7 +406,7 @@ for (const [file, c] of cycles) {
     if (!existsSync(join(cycleDir, 'plan.md')))
       warn(file, 'flow: lite without plan.md — the lite cycle document (objective, stories, tasks, decisions) is missing');
     const grew = (c.tables_created?.length ?? 0) + (c.endpoints_implemented?.length ?? 0);
-    if (c.status === 'completed' && grew > 0)
+    if (c.status === 'completed' && grew > 0 && !planJustifiesGrowth(cycleDir, c))
       warn(
         file,
         `flow: lite created ${c.tables_created.length} table(s) / ${c.endpoints_implemented.length} endpoint(s) — contracts other subprojects consume deserve a full cycle: open the next cycle of this spec as flow: full`,
@@ -600,6 +629,7 @@ const MEMORY_JOURNAL_DIR = join(SDD, 'memory', 'journal');
 const MEMORY_LESSONS = join(SDD, 'memory', 'lessons.md');
 const DISTILLATION_THRESHOLD = 5;
 const LESSONS_LINE_CAP = 120;
+let journalNote = null;
 
 if (existsSync(MEMORY_JOURNAL_DIR)) {
   const entries = readdirSync(MEMORY_JOURNAL_DIR).filter(
@@ -614,10 +644,12 @@ if (existsSync(MEMORY_JOURNAL_DIR)) {
     }
   }
   if (entries.length >= DISTILLATION_THRESHOLD) {
-    warn(
-      'memory/journal',
-      `${entries.length} journal entries accumulated (>= ${DISTILLATION_THRESHOLD}) — due for distillation into memory/lessons.md (orchestrator, single actor)`,
-    );
+    if (CLOSING)
+      warn(
+        'memory/journal',
+        `${entries.length} journal entries accumulated (>= ${DISTILLATION_THRESHOLD}) — due for distillation into memory/lessons.md (orchestrator, single actor)`,
+      );
+    else journalNote = `ℹ memory/journal: ${entries.length} entries — distill at the next cycle close`;
   }
 }
 
@@ -793,6 +825,7 @@ if (existsSync(join(SDD, 'tools.json'))) {
     blockCaps = DEFAULT_BLOCK_CAPS;
   }
 
+  const cycleStatusOf = (tasksFile) => cycles.get(tasksFile.replace(/tasks\.json$/, 'cycle.json'))?.status;
   for (const [file, ct] of cycleTasks) {
     if (!ct) continue;
     const tasksById = new Map((ct.tasks ?? []).map((t) => [t.id, t]));
@@ -814,7 +847,7 @@ if (existsSync(join(SDD, 'tools.json'))) {
         if (!blockIds.has(dep)) warn(where, `depends_on unknown block ${dep} — fix batches[] in tasks.json`);
       }
       const points = blockTasks.reduce((sum, id) => sum + (tasksById.get(id)?.story_points ?? 0), 0);
-      if (blockTasks.length > blockCaps.tasks || points > blockCaps.points)
+      if (cycleStatusOf(file) !== 'completed' && (blockTasks.length > blockCaps.tasks || points > blockCaps.points))
         warn(where, `${blockTasks.length} tasks / ${points} SP exceeds the cap of ${blockCaps.tasks} tasks / ${blockCaps.points} SP — split the block`);
     }
     for (const t of ct.tasks ?? []) {
@@ -1038,6 +1071,19 @@ if (globalJson) {
   }
 }
 
+const nonCanonicalRegistries = listRegistryFiles(SDD).filter((rel) => {
+  try {
+    return !isCanonicalJson(readFileSync(join(SDD, rel), 'utf8'));
+  } catch {
+    return false;
+  }
+});
+if (nonCanonicalRegistries.length)
+  warn(
+    'registries',
+    `${nonCanonicalRegistries.length} registry file(s) not in canonical format (${sample(nonCanonicalRegistries)}) — run pnpm sdd:format`,
+  );
+
 // ---- Report ----
 const checked = 8 + cycleFiles.length + cycleTasksFiles.length;
 if (warnings.length) {
@@ -1049,8 +1095,10 @@ if (errors.length) {
     `\n[validate-sdd] ${errors.length} error(s) in ${checked} files:\n`,
   );
   for (const e of errors) console.error('  ✗ ' + e);
+  if (journalNote) console.log(journalNote);
   process.exit(1);
 }
 console.log(
   `\n[validate-sdd] OK — ${checked} files valid, cross-checks passed`,
 );
+if (journalNote) console.log(journalNote);
